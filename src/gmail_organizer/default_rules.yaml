@@ -1,64 +1,108 @@
 # Default rules for gmail-organizer. Copy them with `gmail-organizer init-rules` and edit the copy
 # in your config directory; the copy replaces these defaults entirely.
 #
-# Matching order: exact sender address, then sender domain (the longest match wins, and
-# subdomains count: "hdfcbank.net" also matches "alerts.hdfcbank.net"), then subject keywords,
-# then Gmail's own Promotions tab.
+# HOW MATCHING WORKS
+# Rules are checked from top to bottom, and the first rule that matches decides the label. Put
+# your own rules at the top so they win.
 #
-# Trusted labels (Banking, Investments, Payments and Bills) are applied only when Gmail confirms the sender (SPF, DKIM or DMARC pass) and
-# only through sender or domain rules, never subject keywords. Anything else that looks like a
-# trusted label goes to Review, because a scammer can write any subject they like.
+# A rule can list:
+#   senders:     exact addresses, e.g. alerts@hdfcbank.net
+#   domains:     sender domains; subdomains count, so "hdfcbank.net" also matches
+#                "alerts.hdfcbank.net" (but never "nothdfcbank.net")
+#   subject_any: words or phrases in the subject (whole words, any case). A "*" stands for up to
+#                three words: "order * confirmed" matches "Order #5503 confirmed".
+#   gmail_tab:   the Gmail inbox tab: primary, promotions, social, updates or forums
+# A rule matches when every kind it lists matches; within one kind, any entry is enough. So
+# {domains: [amazon.in], subject_any: [refund]} means "from amazon.in AND the subject says refund".
+#
+# THE ORDER BELOW
+#   1. Newsletter platforms, then Gmail's Promotions tab (marketing from anyone, banks included)
+#   2. Senders whose mail is about your money or identity: banks, investments, government,
+#      insurers, payment apps, telecom and utilities, account security
+#   3. Words that say what the mail is about, whoever sent it: receipts and bills, sign-in codes
+#      and security notices, insurance, subscriptions and renewals
+#   4. Category senders (shops, food, travel, jobs, ...), then sales words, then category words
+#   5. Gmail's Social tab
+# Anything still unplaced can get an AI suggestion (`gmail-organizer suggest`), or stays as it is.
+#
+# TRUST
+# trusted_labels are applied only through a sender or domain rule, and only when Gmail confirms
+# the sender (SPF, DKIM or DMARC pass). A subject alone can never earn one: "Your KYC is pending"
+# from an unknown sender goes to Review, because a scammer can write any subject they like.
+# verified_labels may come from subject words, but the sender must still be confirmed by Gmail
+# and must not be a free mailbox such as gmail.com; otherwise the message goes to Review.
 
 version: 1
 
-trusted_labels: [Banking, Investments, Payments and Bills]
+trusted_labels: [Banking, Investments, Government and Tax]
+verified_labels: [Payments and Bills, Insurance, Accounts and Security]
 
 # Bulk mail (with an unsubscribe header) from a domain Gmail already files some mail from under
-# Promotions is labelled Promotions too, when no other rule matched. Set to false to turn off.
+# Promotions is labelled Promotions too, when no rule matched. Set to false to turn off.
 promotions_by_sender: true
 
 rules:
+  # --- 1. Newsletters and promotions -------------------------------------------------------
+
+  - label: Newsletters
+    domains:
+      - substack.com
+      - beehiiv.com
+      - ghost.io
+      - buttondown.email
+      - buttondown.com
+      - convertkit.com
+      - medium.com
+      - tldrnewsletter.com
+      - morningbrew.com
+
+  - label: Promotions
+    gmail_tab: promotions
+
+  # --- 2. Money and identity senders -------------------------------------------------------
+
   - label: Banking
     domains:
-      # Indian banks are moving to the RBI-mandated .bank.in domains; both are listed.
+      # Indian banks are moving to RBI's .bank.in domains, which only banks can register.
+      - bank.in
+      - sbi
       - hdfcbank.net
       - hdfcbank.com
-      - hdfc.bank.in
-      - hdfcbank.bank.in
       - icicibank.com
-      - icici.bank.in
       - sbi.co.in
-      - sbi.bank.in
       - sbicard.com
       - axisbank.com
-      - axis.bank.in
       - kotak.com
-      - kotak.bank.in
       - yesbank.in
       - idfcfirstbank.com
       - indusind.com
       - aubank.in
       - federalbank.co.in
+      - bankofbaroda.in
+      - pnb.co.in
+      - canarabank.com
+      - unionbankofindia.co.in
+      - rblbank.com
       - americanexpress.com
       - paytmbank.com
-      - phonepe.com
-      - cred.club
-
-  - label: Payments and Bills
-    # Payment gateways and bill splitting. Trusted: fake "payment successful" mails are a
-    # common scam, so this label needs a verified sender and never comes from subject words.
-    domains:
-      - razorpay.com
-      - payu.in
-      - cashfree.com
-      - billdesk.com
-      - ccavenue.com
-      - juspay.in
-      - mobikwik.com
-      - splitwise.com
 
   - label: Investments
     domains:
+      - zerodha.com
+      - zerodha.net
+      - groww.in
+      - upstox.com
+      - angelone.in
+      - kuvera.in
+      - smallcase.com
+      - etmoney.com
+      - indmoney.com
+      - paytmmoney.com
+      - dhan.co
+      - 5paisa.com
+      - sharekhan.com
+      - icicidirect.com
+      - hdfcsec.com
       - motilaloswal.com
       - camsonline.com
       - kfintech.com
@@ -69,17 +113,270 @@ rules:
       - nse.co.in
       - nseindia.com
       - bseindia.com
-      - zerodha.com
-      - zerodha.net
-      - groww.in
-      - upstox.com
-      - kuvera.in
-      - angelone.in
-      - icicidirect.com
-      - hdfcsec.com
+
+  - label: Insurance
+    domains:
+      - licindia.in
+      - hdfclife.com
+      - iciciprulife.com
+      - icicilombard.com
+      - sbilife.co.in
+      - sbigeneral.in
+      - maxlifeinsurance.com
+      - axismaxlife.com
+      - tataaig.com
+      - tataaia.com
+      - bajajallianz.co.in
+      - kotaklife.com
+      - hdfcergo.com
+      - starhealth.in
+      - careinsurance.com
+      - nivabupa.com
+      - godigit.com
+      - acko.com
+      - policybazaar.com
+      - joinditto.in
+      - turtlemint.com
+      - insurancedekho.com
+
+  - label: Payments and Bills
+    # Payment gateways and apps, bill splitting, telecom and utilities.
+    senders: [googlepay-noreply@google.com, payments-noreply@google.com]
+    domains:
+      - razorpay.com
+      - payu.in
+      - cashfree.com
+      - cashfreemail.com
+      - billdesk.com
+      - ccavenue.com
+      - juspay.in
+      - paytm.com
+      - phonepe.com
+      - mobikwik.com
+      - cred.club
+      - amazonpay.in
+      - paypal.com
+      - stripe.com
+      - splitwise.com
+      - airtel.com
+      - airtel.in
+      - jio.com
+      - myvi.in
+      - bsnl.co.in
+      - tataplay.com
+      - actcorp.in
+      - tatapower.com
+      - adanielectricity.com
+      - torrentpower.com
+
+  - label: Government and Tax
+    domains:
+      - gov.in   # incometax.gov.in, epfindia.gov.in, uidai.gov.in, passportindia.gov.in, ...
+      - nic.in
+      - gov      # US federal, e.g. irs.gov
+      - gov.uk
+      - gc.ca
+      - gov.au
+      - europa.eu
+      - proteantech.in   # PAN services (formerly NSDL e-Gov)
+      - utiitsl.com      # PAN services
+      - cleartax.in      # tax filing
+
+  - label: Accounts and Security
+    senders:
+      - noreply-accounts@google.com
+      - account-update@amazon.com
+      - security@facebookmail.com
+    domains: [accounts.google.com, accountprotection.microsoft.com, id.apple.com]
+
+  # --- 3. What the mail is about -------------------------------------------------------------
+
+  # Bank and government words from anyone not listed above: often phishing, so always Review.
+  - label: Banking
+    subject_any:
+      - kyc
+      - net banking
+      - netbanking
+      - bank account
+      - yono
+      - "account * blocked"
+      - "account * suspended"
+
+  - label: Government and Tax
+    subject_any: [income tax, tax refund, aadhaar, pan card, epfo, e-filing]
+
+  - label: Newsletters
+    subject_any: [newsletter, digest, weekly roundup, this week in]
+
+  - label: Payments and Bills
+    subject_any:
+      - invoice
+      - receipt
+      - payment
+      - payments
+      - paid
+      - refund
+      - refunded
+      - bill
+      - bills
+      - billing
+      - e-bill
+      - ebill
+      - recharge
+      - transaction
+      - amount due
+      - due date
+      - emi
+      - autopay
+      - auto-debit
+      - mandate
+      - upi
+      - credited
+      - debited
+      - account statement
+      - card statement
+      - e-statement
+      - monthly statement
+
+  - label: Accounts and Security
+    subject_any:
+      - otp
+      - one-time password
+      - one time password
+      - passcode
+      - verification code
+      - security code
+      - login code
+      - sign-in code
+      - "your * code is"
+      - "is your * code"
+      - 2-step
+      - two-step
+      - two-factor
+      - 2fa
+      - security alert
+      - security check
+      - security notice
+      - new sign-in
+      - sign-in
+      - sign in to
+      - new login
+      - login attempt
+      - login alert
+      - logged in
+      - signed in
+      - new device
+      - unusual activity
+      - suspicious
+      - password
+      - verify your
+      - verify email
+      - confirm your email
+      - confirm your account
+      - activate your
+      - account activity
+      - account data
+      - account settings
+      - account information
+      - account recovery
+      - account was recovered
+      - terms of service
+      - terms of use
+      - terms and policies
+      - terms and conditions
+      - privacy policy
+      - privacy settings
+      - privacy notice
+      - consumer terms
+      - updated terms
+
+  - label: Insurance
+    subject_any:
+      - insurance
+      - policy renewal
+      - renewal premium
+      - premium due
+      - premium reminder
+      - your policy
+      - policy document
+      - policy number
+      - claim status
+      - your claim
+      - claim settled
+
+  - label: Subscriptions
+    subject_any:
+      - subscription
+      - subscriptions
+      - subscribed
+      - renewal
+      - renew
+      - renews
+      - renewed
+      - auto-renew
+      - auto renew
+      - membership
+      - "your * plan"
+      - plan expires
+      - plan expiring
+      - "plan * expired"
+      - free trial
+      - trial ends
+      - trial ending
+      - trial will end
+      - trial has ended
+      - access ends
+      - access will end
+      - expiring soon
+      - expires soon
+
+  # --- 4. Categories by sender ---------------------------------------------------------------
+
+  - label: Work Tools
+    senders: [cloudplatform-noreply@google.com]
+    domains:
+      - github.com
+      - gitlab.com
+      - bitbucket.org
+      - atlassian.net
+      - atlassian.com
+      - slack.com
+      - notion.so
+      - figma.com
+      - trello.com
+      - asana.com
+      - linear.app
+      - clickup.com
+      - miro.com
+      - vercel.com
+      - netlify.com
+      - heroku.com
+      - render.com
+      - digitalocean.com
+      - cloudflare.com
+      - docker.com
+      - npmjs.com
+      - sentry.io
+      - postman.com
+      - jetbrains.com
+      - rapidapi.com
 
   - label: Orders and Food
-    domains: [swiggy.in, swiggy.com, zomato.com, zeptonow.com, blinkit.com, eatsure.com]
+    domains:
+      - swiggy.in
+      - swiggy.com
+      - zomato.com
+      - zeptonow.com
+      - blinkit.com
+      - bigbasket.com
+      - jiomart.com
+      - eatsure.com
+      - licious.in
+      - freshtohome.com
+      - dominos.co.in
+      - ubereats.com
+      - doordash.com
+      - instacart.com
 
   - label: Shopping
     domains:
@@ -90,9 +387,28 @@ rules:
       - ajio.com
       - meesho.com
       - nykaa.com
-      - bigbasket.com
       - tatacliq.com
       - croma.com
+      - reliancedigital.in
+      - snapdeal.com
+      - firstcry.com
+      - lenskart.com
+      - pepperfry.com
+      - decathlon.in
+      - ikea.com
+      - ebay.com
+      - etsy.com
+      - walmart.com
+      - target.com
+      - temu.com
+      - aliexpress.com
+      # Online stores' order mail (Shopify) and their review requests
+      - shopifyemail.com
+      - judge.me
+      - loox.io
+      - yotpo.com
+      - stamped.io
+      - okendo.io
       # Couriers and shipping platforms
       - shiprocket.in
       - velocity.in
@@ -101,67 +417,307 @@ rules:
       - ekartlogistics.com
       - xpressbees.com
       - dtdc.in
-
-  - label: Shopping
-    # Order and delivery updates from shops without a domain rule (e.g. Shopify stores).
-    subject_any:
-      - out for delivery
-      - delivered
-      - shipment
-      - shipped
-      - "order #"   # quoted: an unquoted " #" starts a YAML comment
-      - order confirmed
-      - order has been
-      - order id
-      - your order
+      - dtdc.com
+      - ecomexpress.in
+      - shadowfax.in
+      - fedex.com
+      - ups.com
+      - dhl.com
+      - aftership.com
 
   - label: Travel
     domains:
       - irctc.co.in
-      - abhibus.com
       - redbus.in
+      - abhibus.com
       - makemytrip.com
       - goibibo.com
       - cleartrip.com
       - ixigo.com
+      - yatra.com
+      - easemytrip.com
       - airindia.com
       - goindigo.in
       - akasaair.com
+      - spicejet.com
+      - airasia.com
+      - emirates.com
+      - qatarairways.com
       - uber.com
       - olacabs.com
+      - rapido.bike
       - booking.com
       - airbnb.com
+      - agoda.com
+      - expedia.com
+      - hotels.com
+      - oyorooms.com
+      - tripadvisor.com
+      - zoomcar.com
 
   - label: Jobs
-    domains: [naukri.com, indeed.com, foundit.in, instahyre.com, iimjobs.com, hirist.tech]
     senders: [jobs-noreply@linkedin.com, jobalerts-noreply@linkedin.com]
-
-  - label: Jobs
-    subject_any: [job alert, interview, your application, recruiter]
+    domains:
+      - naukri.com
+      - indeed.com
+      - foundit.in
+      - instahyre.com
+      - iimjobs.com
+      - hirist.tech
+      - shine.com
+      - timesjobs.com
+      - apna.co
+      - internshala.com
+      - cutshort.io
+      - wellfound.com
+      - glassdoor.com
+      - glassdoor.co.in
+      - ambitionbox.com
+      - michaelpage.co.in
+      - michaelpage.com
+      - upwork.com
+      - freelancer.com
+      - toptal.com
+      # Hiring systems companies send applications and interviews through
+      - greenhouse.io
+      - lever.co
+      - myworkday.com
+      - smartrecruiters.com
+      - ashbyhq.com
+      - icims.com
+      - jobvite.com
+      - taleo.net
+      - successfactors.com
+      - workablemail.com
+      - recruitee.com
 
   - label: Health
     domains:
       - practo.com
       - 1mg.com
       - apollo247.com
+      - apollohospitals.com
       - pharmeasy.in
       - netmeds.com
+      - truemeds.in
       - thyrocare.com
-      - starhealth.in
-      - hdfcergo.com
-      - policybazaar.com
+      - lalpathlabs.com
+      - metropolisindia.com
+      - healthians.com
+      - redcliffelabs.com
+      - orangehealth.in
+      - medibuddy.in
+      - healthifyme.com
+      - cult.fit
+      - maxhealthcare.com
+      - fortishealthcare.com
+      - manipalhospitals.com
 
-  - label: Subscriptions
+  - label: Education
+    senders: [no-reply@classroom.google.com]
     domains:
-      - netflix.com
-      - spotify.com
-      - hotstar.com
-      - jiohotstar.com
-      - airtel.com
-      - airtel.in
-      - jio.com
+      - coursera.org
+      - udemy.com
+      - edx.org
+      - udacity.com
+      - khanacademy.org
+      - duolingo.com
+      - skillshare.com
+      - pluralsight.com
+      - datacamp.com
+      - codecademy.com
+      - byjus.com
+      - unacademy.com
+      - vedantu.com
+      - pw.live
+      - upgrad.com
+      - simplilearn.com
+      - scaler.com
+      - mygreatlearning.com
+      - tutorialsdojo.com
+      - instructure.com
+      - edu      # universities, e.g. mit.edu
+      - edu.in
+      - ac.in    # Indian colleges and institutes, e.g. iitb.ac.in, nptel.ac.in
+      - ac.uk
 
-  - label: Subscriptions
-    subject_any: [receipt, renewal, subscription, invoice, payment received]
+  - label: Events
+    senders: [calendar-notification@google.com]
+    domains:
+      - bookmyshow.com
+      - district.in
+      - insider.in
+      - eventbrite.com
+      - lu.ma
+      - meetup.com
+      - townscript.com
+      - allevents.in
+      - konfhub.com
+      - airmeet.com
+      - zoom.us
+      - calendly.com
+
+  - label: Social
+    domains:
+      - facebookmail.com
+      - instagram.com
+      - linkedin.com
+      - x.com
+      - twitter.com
+      - threads.net
+      - reddit.com
+      - redditmail.com
+      - quora.com
+      - pinterest.com
+      - discord.com
+      - snapchat.com
+      - tumblr.com
+      - youtube.com
+      - sharechat.com
+
+  # --- 4b. Words: sales language first, then categories --------------------------------------
+
+  - label: Promotions
+    # Checked before the category words: "30% off your order" is a sale, not an order.
+    subject_any:
+      - "% off"
+      - sale
+      - discount
+      - coupon
+      - cashback
+      - special offer
+      - exclusive
+      - deal
+      - deals
+      - flash sale
+      - limited time
+      - last chance
+      - hurry
+      - your cart
+      - left something
+
+  - label: Shopping
+    # Order and delivery updates from shops without a domain rule.
+    subject_any:
+      - "order #"   # quoted: an unquoted " #" starts a YAML comment
+      - "order * confirmed"
+      - "order * placed"
+      - "order * shipped"
+      - "order * delivered"
+      - "order * packed"
+      - order id
+      - your order
+      - order update
+      - shipping update
+      - out for delivery
+      - delivered
+      - shipment
+      - shipped
+      - dispatched
+      - tracking
+      - your package
+      - your parcel
+      - return request
+      - your purchase
+
+  - label: Travel
+    subject_any:
+      - boarding pass
+      - e-ticket
+      - pnr
+      - flight
+      - itinerary
+      - booking confirmation
+      - booking confirmed
+      - your booking
+      - your trip
+      - web check-in
+      - hotel booking
+      - reservation
+
+  - label: Jobs
+    subject_any:
+      - job alert
+      - jobs for you
+      - job opening
+      - job openings
+      - new jobs
+      - job matches
+      - job opportunity
+      - interview
+      - your application
+      - application received
+      - thank you for applying
+      - thanks for applying
+      - offer letter
+      - recruiter
+      - hiring
+      - your resume
+
+  - label: Health
+    subject_any:
+      - doctor
+      - "appointment with dr"
+      - consultation
+      - lab report
+      - test report
+      - health checkup
+      - prescription
+      - vaccination
+      - medicine
+
+  - label: Events
+    subject_any:
+      - webinar
+      - "invitation:"
+      - invitation from
+      - updated invitation
+      - event invitation
+      - you're registered
+      - you are registered
+      - registration confirmed
+      - registration successful
+      - thanks for registering
+      - thank you for registering
+      - rsvp
+      - your ticket
+      - your tickets
+      - joining link
+      - meeting link
+      - starts in
+      - starting soon
+      - live session
+      - we are live
+      - we're live
+      - workshop
+      - masterclass
+      - conference
+      - summit
+      - meetup
+      - hackathon
+
+  - label: Education
+    subject_any:
+      - course
+      - courses
+      - lecture
+      - lectures
+      - assignment
+      - exam
+      - exams
+      - quiz
+      - certificate
+      - certification
+      - admit card
+      - semester
+      - syllabus
+      - enrollment
+      - enrolment
+      - enrolled
+
+  # --- 5. Gmail's Social tab ----------------------------------------------------------------
+
+  - label: Social
+    gmail_tab: social
 
 auto_trash: []

@@ -66,3 +66,37 @@ def is_authenticated(header: str, sender_domain: str) -> bool:
         r.result == "pass" and aligned(r.domain, sender_domain)
         for r in parse_authentication_results(header)
     )
+
+
+# Free mailbox providers: anyone can open an address here, so a match on subject words alone says
+# nothing about who sent it. Labels that need a verified sender ignore keyword matches from these.
+FREE_MAIL_DOMAINS = frozenset(
+    {
+        "gmail.com",
+        "googlemail.com",
+        "yahoo.com",
+        "yahoo.co.in",
+        "ymail.com",
+        "rediffmail.com",
+        "outlook.com",
+        "hotmail.com",
+        "live.com",
+        "msn.com",
+        "icloud.com",
+        "me.com",
+        "mac.com",
+        "aol.com",
+        "proton.me",
+        "protonmail.com",
+        "pm.me",
+        "zohomail.in",
+        "zohomail.com",
+        "gmx.com",
+        "yandex.com",
+        "mail.com",
+    }
+)
+
+
+def is_free_mail(domain: str) -> bool:
+    return domain.lower().strip(".") in FREE_MAIL_DOMAINS

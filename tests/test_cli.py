@@ -1,3 +1,5 @@
+import os
+
 from typer.testing import CliRunner
 
 from gmail_organizer import __version__
@@ -47,7 +49,7 @@ def test_init_rules_writes_private_copy(tmp_path, monkeypatch):
     monkeypatch.setenv("GMAIL_ORGANIZER_HOME", str(tmp_path))
     assert runner.invoke(app, ["init-rules"]).exit_code == 0
     target = tmp_path / "rules.yaml"
-    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    assert os.name == "nt" or stat.S_IMODE(target.stat().st_mode) == 0o600
     assert runner.invoke(app, ["init-rules"]).exit_code == 1  # refuses to overwrite
     assert runner.invoke(app, ["init-rules", "--force"]).exit_code == 0
 

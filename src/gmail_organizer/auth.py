@@ -101,7 +101,7 @@ def _check_client_file() -> None:
     if not path.exists():
         raise AuthError(
             f"OAuth client file not found at {path}. Download the Desktop app client JSON from "
-            "Google Cloud Console and save it there (see README)."
+            "Google Cloud Console and save it there (see docs/setup.md, step 3)."
         )
     path.chmod(0o600)
 

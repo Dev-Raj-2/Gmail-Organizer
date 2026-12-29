@@ -19,6 +19,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Optional: suggestions from Claude (cloud). The default AI option, Ollama, needs no extra package.
+claude = ["anthropic>=1.0"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
