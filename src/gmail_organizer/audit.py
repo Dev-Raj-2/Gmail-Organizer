@@ -1,8 +1,9 @@
 """Append-only audit log of every change, with labels before and after, so undo is exact.
 
 One JSON object per line in ``audit.jsonl`` (0600, in the config directory). Entries are written
-only after Gmail confirms the change. Each ``apply`` gets a run id; ``undo`` reverses one run and
-records that it did, so a run cannot be undone twice.
+only after Gmail confirms the change. Each ``apply`` gets a run id. By default ``undo`` reverses
+the latest run; it can also pick changes across runs (everything, or one sender). Undo is
+recorded per message, so nothing is undone twice.
 """
 
 from __future__ import annotations
@@ -52,35 +53,54 @@ def read_all() -> list[Entry]:
     return out
 
 
+def sender_matches(sender_email: str, wanted: str) -> bool:
+    """Match an exact address, or a domain and its subdomains (airtel.com ~ x@mail.airtel.com)."""
+    wanted = wanted.lower().strip().lstrip("@")
+    email = sender_email.lower()
+    domain = email.rpartition("@")[2]
+    return bool(wanted) and (email == wanted or domain == wanted or domain.endswith("." + wanted))
+
+
+def active_changes(entries: list[Entry] | None = None) -> list[Entry]:
+    """Label changes not yet undone, oldest first. Undo is tracked per (run, message)."""
+    entries = read_all() if entries is None else entries
+    undone = {(e.undoes, e.message_id) for e in entries if e.action == "undo"}
+    return [e for e in entries if e.action == "label" and (e.run_id, e.message_id) not in undone]
+
+
 @dataclass(frozen=True)
 class RunSummary:
     run_id: str
     started: str
     changes: int
-    undone: bool
+    remaining: int  # changes not yet undone
+
+    @property
+    def undone(self) -> bool:
+        return self.remaining == 0
 
 
 def runs(entries: list[Entry] | None = None) -> list[RunSummary]:
     """Apply runs, oldest first."""
     entries = read_all() if entries is None else entries
-    undone = {e.undoes for e in entries if e.action == "undo"}
+    active = {(e.run_id, e.message_id) for e in active_changes(entries)}
     by_run: dict[str, list[Entry]] = defaultdict(list)
     for e in entries:
         if e.action == "label":
             by_run[e.run_id].append(e)
-    return [RunSummary(rid, es[0].ts, len(es), rid in undone) for rid, es in by_run.items()]
+    return [
+        RunSummary(rid, es[0].ts, len(es), sum((rid, e.message_id) in active for e in es))
+        for rid, es in by_run.items()
+    ]
 
 
-def reversal_plan(run_id: str, entries: list[Entry] | None = None) -> dict[tuple, list[str]]:
-    """Group a run's messages by the change that reverses them: {(add, remove): [ids]}."""
-    entries = read_all() if entries is None else entries
-    plan: dict[tuple, list[str]] = defaultdict(list)
-    for e in entries:
-        if e.action != "label" or e.run_id != run_id:
-            continue
+def reversal_plan(changes: list[Entry]) -> dict[tuple, list[Entry]]:
+    """Group changes by the label change that reverses them: {(add, remove): [entries]}."""
+    plan: dict[tuple, list[Entry]] = defaultdict(list)
+    for e in changes:
         before, after = set(e.labels_before), set(e.labels_after)
         add = tuple(sorted(before - after))
         remove = tuple(sorted(after - before))
         if add or remove:
-            plan[(add, remove)].append(e.message_id)
+            plan[(add, remove)].append(e)
     return dict(plan)
