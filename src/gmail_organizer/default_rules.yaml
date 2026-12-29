@@ -1,0 +1,129 @@
+# Default rules for gmail-organizer. Copy them with `gmail-organizer init-rules` and edit the copy
+# in your config directory; the copy replaces these defaults entirely.
+#
+# Matching order: exact sender address, then sender domain (the longest match wins, and
+# subdomains count: "hdfcbank.net" also matches "alerts.hdfcbank.net"), then subject keywords,
+# then Gmail's own Promotions tab.
+#
+# Trusted labels are applied only when Gmail confirms the sender (SPF, DKIM or DMARC pass) and
+# only through sender or domain rules, never subject keywords. Anything else that looks like a
+# trusted label goes to Review, because a scammer can write any subject they like.
+
+version: 1
+
+trusted_labels: [Banking, Investments]
+
+rules:
+  - label: Banking
+    domains:
+      # Indian banks are moving to the RBI-mandated .bank.in domains; both are listed.
+      - hdfcbank.net
+      - hdfcbank.com
+      - hdfc.bank.in
+      - hdfcbank.bank.in
+      - icicibank.com
+      - icici.bank.in
+      - sbi.co.in
+      - sbi.bank.in
+      - sbicard.com
+      - axisbank.com
+      - axis.bank.in
+      - kotak.com
+      - kotak.bank.in
+      - yesbank.in
+      - idfcfirstbank.com
+      - indusind.com
+      - aubank.in
+      - federalbank.co.in
+      - americanexpress.com
+      - paytmbank.com
+      - phonepe.com
+      - cred.club
+
+  - label: Investments
+    domains:
+      - motilaloswal.com
+      - camsonline.com
+      - kfintech.com
+      - mfcentral.com
+      - nsdl.co.in
+      - cdslindia.com
+      - cdslindia.co.in
+      - nse.co.in
+      - nseindia.com
+      - bseindia.com
+      - zerodha.com
+      - zerodha.net
+      - groww.in
+      - upstox.com
+      - kuvera.in
+      - angelone.in
+      - icicidirect.com
+      - hdfcsec.com
+
+  - label: Orders and Food
+    domains: [swiggy.in, swiggy.com, zomato.com, zeptonow.com, blinkit.com, eatsure.com]
+
+  - label: Shopping
+    domains:
+      - amazon.in
+      - amazon.com
+      - flipkart.com
+      - myntra.com
+      - ajio.com
+      - meesho.com
+      - nykaa.com
+      - bigbasket.com
+      - tatacliq.com
+      - croma.com
+
+  - label: Travel
+    domains:
+      - irctc.co.in
+      - abhibus.com
+      - redbus.in
+      - makemytrip.com
+      - goibibo.com
+      - cleartrip.com
+      - ixigo.com
+      - airindia.com
+      - goindigo.in
+      - akasaair.com
+      - uber.com
+      - olacabs.com
+      - booking.com
+      - airbnb.com
+
+  - label: Jobs
+    domains: [naukri.com, indeed.com, foundit.in, instahyre.com, iimjobs.com, hirist.tech]
+    senders: [jobs-noreply@linkedin.com, jobalerts-noreply@linkedin.com]
+
+  - label: Jobs
+    subject_any: [job alert, interview, your application, recruiter]
+
+  - label: Health
+    domains:
+      - practo.com
+      - 1mg.com
+      - apollo247.com
+      - pharmeasy.in
+      - netmeds.com
+      - thyrocare.com
+      - starhealth.in
+      - hdfcergo.com
+      - policybazaar.com
+
+  - label: Subscriptions
+    domains:
+      - netflix.com
+      - spotify.com
+      - hotstar.com
+      - jiohotstar.com
+      - airtel.com
+      - airtel.in
+      - jio.com
+
+  - label: Subscriptions
+    subject_any: [receipt, renewal, subscription, invoice, payment received]
+
+auto_trash: []
