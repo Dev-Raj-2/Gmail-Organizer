@@ -1,81 +1,304 @@
-# gmail-organizer
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="gmail-organizer: sort your Gmail into tidy labels, privately, on your own computer" width="100%">
+</p>
 
-A local-first command line tool that sorts your Gmail into labels (Banking, Investments, Shopping,
-Travel, ...). It reads **metadata only** (sender, subject, date, attachment flag), runs **dry by
-default**, and **never deletes** anything.
+<p align="center">
+  <a href="https://github.com/Dev-Raj-2/gmail-organizer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Dev-Raj-2/gmail-organizer/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-89b4fa?logo=python&logoColor=white">
+  <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-cba6f7">
+  <img alt="Reads headers only" src="https://img.shields.io/badge/reads-headers%20only-a6e3a1">
+  <img alt="Never deletes" src="https://img.shields.io/badge/deletes-never-f38ba8">
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-f9e2af"></a>
+</p>
 
-> Status: early development (build step 1 of 9). Not usable yet.
+<p align="center">
+  <a href="#-get-started"><b>Get started</b></a> ·
+  <a href="docs/setup.md"><b>Setup guide</b></a> ·
+  <a href="#-the-labels"><b>Labels</b></a> ·
+  <a href="#-optional-ai-for-what-the-rules-miss"><b>Optional AI</b></a> ·
+  <a href="#-how-it-compares"><b>How it compares</b></a>
+</p>
 
-## What it can and cannot see
+---
+
+**Your inbox, sorted into labels like Banking, Payments and Bills, Shopping, Travel and Jobs, and
+nobody else gets your email.** gmail-organizer runs on your own computer. It looks only at who sent
+each email and its subject line, shows you the plan before it changes anything, and never deletes a
+thing.
+
+<p align="center">
+  <img src="docs/demo.gif" alt="gmail-organizer sorting a sample inbox: preview, apply, undo" width="100%">
+  <br><sub><i>Preview → apply → undo, on a made-up inbox. Nothing here touched a real mailbox.</i></sub>
+</p>
+
+> [!NOTE]
+> Early days: it works, and it's tested on Windows, macOS and Linux, but expect changes before 1.0.
+
+## ✨ Why use it
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔐 Private by design</h3>
+      Reads senders and subjects, never the text of your emails. It talks to Google straight from
+      your computer: no company server, no account, no tracking.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🧯 Safe to try</h3>
+      Every run is a preview until you say <b>yes</b>. It only touches its own <i>Organizer</i>
+      labels, never archives or deletes, and <code>undo</code> puts every label back exactly.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>🕵️ Hard to fool</h3>
+      Banking, investment and government labels need Gmail to confirm the sender is genuine
+      (SPF/DKIM). A fake <i>"Your KYC is pending"</i> lands in <b>Review</b>, not <b>Banking</b>.
+    </td>
+    <td valign="top">
+      <h3>🇮🇳 Knows Indian inboxes</h3>
+      Banks, UPI and payment apps, telecom and power bills, food delivery, couriers, travel and job
+      sites are built in. It works just as well anywhere else.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>💸 Free</h3>
+      Built-in rules, written in plain English, do most of the work. An optional AI handles the rest:
+      free on your own computer, or about 1-2 US cents per 1,000 senders with Claude.
+    </td>
+    <td valign="top">
+      <h3>🧾 Everything on record</h3>
+      Every change is written to a local log with the labels before and after, so you can always see
+      what happened and reverse any run.
+    </td>
+  </tr>
+</table>
+
+## 🧭 How it works
+
+```mermaid
+flowchart LR
+    A["📬 Your Gmail"] -->|"sender + subject only"| B["📏 Rules<br/>first match wins"]
+    B -->|"bank, tax, investments"| C{"🔒 Gmail confirms<br/>the sender?"}
+    C -->|yes| D["🏷️ Label"]
+    C -->|no| R["⚠️ Review"]
+    B -->|"everything else it knows"| D
+    B -->|"unknown sender"| E["🤖 Optional AI<br/>masked subjects,<br/>fixed label list"]
+    E --> D
+    D --> F["👀 Preview"]
+    F -->|"you say yes"| G["✅ Applied + logged"]
+    G -.->|"undo"| A
+
+    classDef mail fill:#89b4fa,stroke:#1e1e2e,color:#11111b
+    classDef rule fill:#f9e2af,stroke:#1e1e2e,color:#11111b
+    classDef check fill:#f38ba8,stroke:#1e1e2e,color:#11111b
+    classDef ai fill:#cba6f7,stroke:#1e1e2e,color:#11111b
+    classDef ok fill:#a6e3a1,stroke:#1e1e2e,color:#11111b
+    classDef warn fill:#fab387,stroke:#1e1e2e,color:#11111b
+    class A mail
+    class B rule
+    class C check
+    class E ai
+    class D,F,G ok
+    class R warn
+```
+
+## 🚀 Get started
+
+> [!TIP]
+> **New to this?** Follow the **[step-by-step setup guide](docs/setup.md)**. It covers Windows, Mac
+> and Linux, explains every Google Cloud click, and takes about 20 minutes, once.
+
+<details>
+<summary><b>Short version, if you've done this kind of thing before</b></summary>
+<br>
+
+1. Install Python 3.11+ and [pipx](https://pipx.pypa.io).
+2. Install the tool:
+   ```bash
+   pipx install https://github.com/Dev-Raj-2/gmail-organizer/archive/refs/heads/main.zip
+   ```
+3. In [Google Cloud](https://console.cloud.google.com): create a project, enable the Gmail API, set
+   up the consent screen (External, add yourself as a test user), create a **Desktop app** OAuth
+   client, and save its JSON as `credentials.json` in the folder that `gmail-organizer where`
+   shows.
+4. Run `gmail-organizer setup`, then `gmail-organizer scan`.
+
+</details>
+
+## ⌨️ Everyday commands
+
+| | Command | What it does |
+|:-:|---|---|
+| 👀 | `gmail-organizer scan` | Preview which label each email would get. Changes nothing. |
+| 🏷️ | `gmail-organizer apply` | Shows the plan, asks, then adds the labels. |
+| 🎯 | `gmail-organizer apply --sender airtel.com` | The same, for one sender: a good first try. |
+| ↩️ | `gmail-organizer undo` | Reverses the last `apply` exactly. |
+| ⏪ | `gmail-organizer undo --all` | Reverses everything the tool has ever done. |
+| 📜 | `gmail-organizer undo --list` | Lists every run, and which ones are undone. |
+| 🤖 | `gmail-organizer suggest` | Asks the optional AI about senders the rules don't know. |
+| ✏️ | `gmail-organizer init-rules` | Copies the rules to your folder so you can edit them. |
+| 📁 | `gmail-organizer where` | Shows where your settings, sign-in and logs are kept. |
+
+`apply` needs one extra permission the first time: run `gmail-organizer setup --modify`.
+
+## 🏷️ The labels
+
+Labels appear in Gmail under **Organizer**, and each email gets at most one.
+
+| | Label | What goes there |
+|:-:|---|---|
+| 🏦 | **Banking** 🔒 | Bank alerts, statements, cards |
+| 📈 | **Investments** 🔒 | Brokers, mutual funds, depositories |
+| 🏛️ | **Government and Tax** 🔒 | gov.in, income tax, PAN, EPFO, tax filing |
+| 💳 | **Payments and Bills** ✔️ | Receipts, invoices, bills, refunds, UPI and payment apps, phone and power bills |
+| 🛡️ | **Insurance** ✔️ | Policies, premiums, claims |
+| 🔑 | **Accounts and Security** ✔️ | Login codes, sign-in alerts, password and verification emails, terms updates |
+| 🍱 | **Orders and Food** | Food delivery, groceries |
+| 🛍️ | **Shopping** | Orders, deliveries, couriers, review requests |
+| ✈️ | **Travel** | Flights, trains, buses, cabs, hotels |
+| 💼 | **Jobs** | Job sites, recruiters, applications |
+| 🩺 | **Health** | Doctors, labs, pharmacies, fitness |
+| 🎓 | **Education** | Courses, colleges, exams |
+| 📅 | **Events** | Webinars, workshops, tickets, calendar invitations |
+| 🛠️ | **Work Tools** | GitHub, Slack, Jira, Notion and similar |
+| 🔁 | **Subscriptions** | Plans, memberships, free trials, renewals |
+| 📰 | **Newsletters** | Substack, beehiiv and other newsletters |
+| 👥 | **Social** | Social networks |
+| 📣 | **Promotions** | Marketing and sales |
+| ⚠️ | **Review** | Looks like a 🔒 or ✔️ label, but the sender couldn't be confirmed. Check these. |
+
+> [!IMPORTANT]
+> 🔒 **Trusted** labels come only from senders on the built-in list, and only when Gmail confirms
+> the sender is genuine.<br>
+> ✔️ **Checked** labels can be picked by words in the subject, but Gmail must still confirm the
+> sender, and it must not be a personal address such as `@gmail.com`.
+
+When your rules change, `apply` moves an email from its old label to the new one, and `undo` moves
+it back. If you set an Organizer label yourself in Gmail, the tool leaves that email alone.
+
+## 🔍 What it can and cannot see
+
+| | Can it? |
+|---|:-:|
+| Sender, subject, date, labels, whether there's an attachment | ✅ |
+| Gmail's sender checks (SPF/DKIM), the unsubscribe header | ✅ |
+| The text of your emails, or attachments | ❌ The code never asks, and a test checks that |
+| Permanently delete mail | ❌ The permission it uses can't, and the code never tries |
+
+It asks Google for permission in two steps:
+
+- **`gmail-organizer setup`** asks only for **metadata** access. With it, Google itself refuses to
+  hand over email text, so `scan` couldn't read your mail even if it tried.
+- **`gmail-organizer setup --modify`** asks for **modify** access, the smallest permission that can
+  add labels, used only by `apply` and `undo`. That permission could technically read email text,
+  so here the promise is kept by the code: [`tests/test_no_body_access.py`](tests/test_no_body_access.py)
+  fails the build if anything asks for a body, an attachment or a permanent delete.
+
+## 🤖 Optional AI for what the rules miss
+
+For senders the rules don't know, `gmail-organizer suggest` asks an AI for one label per sender.
+
+- The AI sees only the sender and up to five subject lines, with names, numbers, amounts, links and
+  addresses masked first. Mail from real people is never sent.
+- It picks from a fixed list and **can't** choose Banking, Investments or Government and Tax.
+- Nothing changes in Gmail until you run `apply`.
+
+| | Provider | Cost | Where your data goes |
+|:-:|---|---|---|
+| 🦙 | **[Ollama](https://ollama.com/download)** (default) | Free | Nowhere: it runs on your computer. `ollama pull qwen2.5:7b` (or `llama3.2:3b` on a machine with under 8 GB of memory) |
+| ☁️ | **Claude Haiku** (`--provider claude`) | ~1-2 US cents per 1,000 senders | Anthropic, masked, after you agree. Needs an API account from the [Claude Console](https://platform.claude.com); a claude.ai chat plan doesn't include API access |
+
+`gmail-organizer suggest --preview` shows exactly what would be sent, and sends nothing. More in
+the [setup guide, step 5](docs/setup.md#5-optional-the-free-local-ai-ollama).
+
+## ✏️ Your own rules
+
+`gmail-organizer init-rules` copies the rules to `rules.yaml` in your settings folder. Rules are
+checked from top to bottom and the first match wins, so put yours at the top:
+
+```yaml
+rules:
+  - label: Jobs
+    domains: [mycompany-careers.com]
+  - label: Payments and Bills
+    senders: [accounts@mylandlord.in]
+  - label: Shopping
+    subject_any: ["order * confirmed"]   # * means "up to three words"
+```
+
+The comments in [`default_rules.yaml`](src/gmail_organizer/default_rules.yaml) explain every option
+and the order the built-in rules follow.
+
+## 📁 Where your data lives
+
+Everything stays on your computer, in one folder only your user account can read:
 
 | | |
 |---|---|
-| Sender, subject, date, labels, attachment flag | Yes |
-| Authentication results (SPF/DKIM), List-Unsubscribe header | Yes |
-| Message bodies and attachments | **No.** The code never requests them, and a test enforces it |
-| Permanently delete mail | **No.** Not possible with the scope used |
+| 🍎 🐧 Mac and Linux | `~/.config/gmail-organizer/` |
+| 🪟 Windows | `C:\Users\<you>\.config\gmail-organizer\` |
+| 🔑 Your sign-in | The system password store (macOS Keychain, Windows Credential Manager) when available |
 
-Permissions come in two steps:
+The folder holds your Google key file, the log of every change, and a cache that makes later runs
+take seconds. Nothing leaves your computer except requests to Google's Gmail service and, only if
+you choose it, masked subjects sent to the AI provider you pick.
 
-- `gmail-organizer setup` asks only for `gmail.metadata`. Google itself refuses to return message
-  bodies to this scope, so `list` and `scan` cannot see your mail's content even in theory.
-- `gmail-organizer setup --modify` asks for `gmail.modify`, the smallest scope that can apply
-  labels, and is needed only by `apply` and `undo`. That scope *technically* allows reading
-  bodies, so the promise is kept in code (`tests/test_no_body_access.py` fails the build if
-  anything requests a body, an attachment, or a permanent delete).
+## ⚖️ How it compares
 
-## Usage
+There's a lot of good work in this space. Here's where gmail-organizer fits, based on each
+project's public docs as of December 2026:
 
-```bash
-gmail-organizer setup            # sign in, read-only
-gmail-organizer list             # newest 20: date, sender, subject
-gmail-organizer init-rules       # copy the default rules to your config folder to edit
-gmail-organizer scan --all       # dry run: which label each message would get
-gmail-organizer scan --full      # same, but re-read the whole inbox instead of the cache
-gmail-organizer setup --modify   # allow label changes (once)
-gmail-organizer apply --sender airtel.com   # try a small batch first; asks before changing
-gmail-organizer apply            # label everything scan matched
-gmail-organizer undo --list      # every apply run, from the audit log
-gmail-organizer undo             # reverse the latest run exactly
-gmail-organizer undo --sender airtel.com   # reverse one sender's labels, across runs
-gmail-organizer undo --all       # reverse everything not yet undone
-```
+| | Runs on your computer | Never reads email text | Sorts mail already in your inbox | Checks bank senders are genuine | Price |
+|---|:-:|:-:|:-:|:-:|---|
+| **gmail-organizer** | ✅ | ✅ | ✅ | ✅ | Free |
+| [gmailctl](https://github.com/mbrt/gmailctl) | ✅ | ✅ | ❌ new mail only | ❌ | Free |
+| [Inbox Zero](https://github.com/elie222/inbox-zero) | Self-host (Next.js, Postgres, Redis) or hosted | ❌ | ✅ | ❌ | Free self-hosted, $20–50 a month hosted |
+| Hosted cleaners (SaneBox, Clean Email…) | ❌ | Varies | ✅ | ❌ | Subscription |
 
-`apply` only *adds* labels under `Organizer/`. It never archives, moves, trashes or deletes.
+> [!TIP]
+> **gmailctl and gmail-organizer go well together.** gmailctl manages Gmail's own filters for
+> mail that hasn't arrived yet; gmail-organizer tidies the mail you already have. Exporting rules
+> as gmailctl filters is on the roadmap.
 
-The first `scan` or `apply` reads the whole inbox (about 40 messages a second) and keeps the
-metadata in a local cache. Later runs ask Gmail only what changed since, so they take seconds.
-Gmail keeps about a week of change history; after a longer gap the tool simply reads everything
-again. Delete `cache.db` (see `gmail-organizer where`) at any time.
-
-## Where your data lives
-
-Your OAuth credentials, token, audit log and cache stay on your machine, in
-`~/.config/gmail-organizer/` (owner-only permissions), never in this folder. Run
-`gmail-organizer where` to see the exact paths. Nothing is sent anywhere except Google's Gmail
-API and, only if you opt in, the LLM provider you choose (subjects are redacted first).
-
-## Development
+## 🛠️ Development
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
+git clone https://github.com/Dev-Raj-2/gmail-organizer && cd gmail-organizer
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pre-commit install   # gitleaks + ruff on every commit (pip install pre-commit)
+pre-commit install                 # gitleaks + ruff on every commit
 ruff check . && ruff format --check . && pytest
 ```
 
-## Roadmap
+The demo GIF is recorded with [VHS](https://github.com/charmbracelet/vhs): `vhs docs/demo/demo.tape`.
+It runs the real CLI against a made-up mailbox ([`docs/demo/demo.py`](docs/demo/demo.py)) and
+never contacts Google.
 
-1. Project scaffold, CI, secret scanning (**done**)
-2. OAuth setup and listing recent subjects (**done**)
-3. Rules engine with SPF/DKIM trust gate, dry-run `scan` (**done**)
-4. `apply`, audit log, `undo` (**done**)
-5. Local cache and incremental sync (**done**)
-6. Optional LLM fallback (Claude Haiku or a local Ollama model)
-7. Weekly review report, safe unsubscribe
-8. Setup guide for non-developers, first release
-9. Export rules as native Gmail filters
+## 🗺️ Roadmap
 
-## License
+- [x] Project scaffold, CI on Windows, macOS and Linux, secret scanning
+- [x] Google sign-in with metadata-only access
+- [x] Rules engine with sender verification and a dry-run `scan`
+- [x] `apply`, audit log and `undo`
+- [x] Local cache and fast incremental sync
+- [x] Optional AI (Ollama or Claude Haiku)
+- [x] Setup guide for non-developers
+- [ ] Weekly review report and safe unsubscribe
+- [ ] First release on PyPI
+- [ ] Export rules as native Gmail filters (gmailctl)
 
-MIT
+## 🙏 Thanks
+
+- [VHS](https://github.com/charmbracelet/vhs) by Charm records the demo, using the
+  [Catppuccin](https://github.com/catppuccin/catppuccin) Mocha colours that this README borrows too.
+- [gmailctl](https://github.com/mbrt/gmailctl) showed how pleasant Gmail rules-as-code can be.
+- [lieer](https://github.com/gauteh/lieer) draws the same line: change labels, never the messages.
+- [afew](https://github.com/afewmail/afew) was the first tool I found that sorts mail by its DKIM
+  result.
+
+## 📄 Licence
+
+[MIT](LICENSE). Use it, change it, share it.
