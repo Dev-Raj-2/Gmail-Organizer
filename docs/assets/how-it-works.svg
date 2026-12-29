@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-label="How it works: Gmail sends sender and subject to the rules. Bank, tax and investment matches need Gmail to confirm the sender, or they go to Review. Unknown senders can go to the optional AI. Every label is previewed, and applied only when you say yes, with undo.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#9399b2"/>
+    </marker>
+    <style>
+      .t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .h { font-size: 19px; font-weight: 700; fill: #11111b; }
+      .s { font-size: 13px; fill: #313244; }
+      .e { font-size: 13px; fill: #a6adc8; font-style: italic; }
+      .ln { stroke: #9399b2; stroke-width: 2.5; fill: none; marker-end: url(#a); }
+      .dash { stroke-dasharray: 7 6; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="390" rx="22" fill="#1e1e2e"/>
+
+  <!-- lines first, boxes on top -->
+  <path class="ln" d="M190 180 H228"/>
+  <path class="ln" d="M400 165 C430 165 430 70 466 70"/>
+  <path class="ln" d="M400 180 H716"/>
+  <path class="ln" d="M400 195 C430 195 430 290 466 290"/>
+  <path class="ln" d="M676 70 H716"/>
+  <path class="ln" d="M590 105 C590 150 650 165 716 172"/>
+  <path class="ln" d="M676 290 C700 290 700 200 716 192"/>
+  <path class="ln" d="M870 180 H906"/>
+  <path class="ln" d="M1030 180 H1050"/>
+  <path class="ln dash" d="M1116 218 V350 Q1116 362 1104 362 H117 Q105 362 105 350 V222"/>
+
+  <text x="424" y="112" class="t e" text-anchor="end">bank, tax,</text>
+  <text x="424" y="128" class="t e" text-anchor="end">investments</text>
+  <text x="560" y="172" class="t e" text-anchor="middle">known sender</text>
+  <text x="424" y="240" class="t e" text-anchor="end">unknown</text>
+  <text x="424" y="256" class="t e" text-anchor="end">sender</text>
+  <text x="696" y="62" class="t e" text-anchor="middle">no</text>
+  <text x="640" y="140" class="t e">yes</text>
+  <text x="612" y="382" class="t e" text-anchor="middle">undo puts every label back</text>
+
+  <g class="t">
+    <rect x="20" y="142" width="170" height="76" rx="14" fill="#89b4fa"/>
+    <text x="105" y="176" class="h" text-anchor="middle">Your Gmail</text>
+    <text x="105" y="198" class="s" text-anchor="middle">sender + subject only</text>
+
+    <rect x="230" y="142" width="170" height="76" rx="14" fill="#f9e2af"/>
+    <text x="315" y="176" class="h" text-anchor="middle">Rules</text>
+    <text x="315" y="198" class="s" text-anchor="middle">first match wins</text>
+
+    <rect x="468" y="35" width="208" height="70" rx="14" fill="#f38ba8"/>
+    <text x="572" y="64" class="h" text-anchor="middle">Sender check</text>
+    <text x="572" y="86" class="s" text-anchor="middle">does Gmail confirm it?</text>
+
+    <rect x="468" y="255" width="208" height="70" rx="14" fill="#cba6f7"/>
+    <text x="572" y="284" class="h" text-anchor="middle">Optional AI</text>
+    <text x="572" y="306" class="s" text-anchor="middle">masked subjects, fixed list</text>
+
+    <rect x="718" y="35" width="152" height="70" rx="14" fill="#fab387"/>
+    <text x="794" y="64" class="h" text-anchor="middle">Review</text>
+    <text x="794" y="86" class="s" text-anchor="middle">you take a look</text>
+
+    <rect x="718" y="142" width="152" height="76" rx="14" fill="#a6e3a1"/>
+    <text x="794" y="176" class="h" text-anchor="middle">Label</text>
+    <text x="794" y="198" class="s" text-anchor="middle">one per email</text>
+
+    <rect x="908" y="142" width="122" height="76" rx="14" fill="#94e2d5"/>
+    <text x="969" y="176" class="h" text-anchor="middle">Preview</text>
+    <text x="969" y="198" class="s" text-anchor="middle">changes nothing</text>
+
+    <rect x="1052" y="142" width="128" height="76" rx="14" fill="#a6e3a1"/>
+    <text x="1116" y="176" class="h" text-anchor="middle">Applied</text>
+    <text x="1116" y="198" class="s" text-anchor="middle">when you say yes</text>
+  </g>
+</svg>

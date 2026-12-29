@@ -77,32 +77,9 @@ thing.
 
 ## 🧭 How it works
 
-```mermaid
-flowchart LR
-    A["📬 Your Gmail"] -->|"sender + subject only"| B["📏 Rules<br/>first match wins"]
-    B -->|"bank, tax, investments"| C{"🔒 Gmail confirms<br/>the sender?"}
-    C -->|yes| D["🏷️ Label"]
-    C -->|no| R["⚠️ Review"]
-    B -->|"everything else it knows"| D
-    B -->|"unknown sender"| E["🤖 Optional AI<br/>masked subjects,<br/>fixed label list"]
-    E --> D
-    D --> F["👀 Preview"]
-    F -->|"you say yes"| G["✅ Applied + logged"]
-    G -.->|"undo"| A
-
-    classDef mail fill:#89b4fa,stroke:#1e1e2e,color:#11111b
-    classDef rule fill:#f9e2af,stroke:#1e1e2e,color:#11111b
-    classDef check fill:#f38ba8,stroke:#1e1e2e,color:#11111b
-    classDef ai fill:#cba6f7,stroke:#1e1e2e,color:#11111b
-    classDef ok fill:#a6e3a1,stroke:#1e1e2e,color:#11111b
-    classDef warn fill:#fab387,stroke:#1e1e2e,color:#11111b
-    class A mail
-    class B rule
-    class C check
-    class E ai
-    class D,F,G ok
-    class R warn
-```
+<p align="center">
+  <img src="docs/assets/how-it-works.svg" alt="How it works: sender and subject go through the rules; bank, tax and investment matches need Gmail to confirm the sender or they go to Review; unknown senders can go to the optional AI; you preview every label, it is applied only when you say yes, and undo puts it all back" width="100%">
+</p>
 
 ## 🚀 Get started
 
