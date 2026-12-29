@@ -31,6 +31,7 @@ gmail-organizer setup            # sign in, read-only
 gmail-organizer list             # newest 20: date, sender, subject
 gmail-organizer init-rules       # copy the default rules to your config folder to edit
 gmail-organizer scan --all       # dry run: which label each message would get
+gmail-organizer scan --full      # same, but re-read the whole inbox instead of the cache
 gmail-organizer setup --modify   # allow label changes (once)
 gmail-organizer apply --sender airtel.com   # try a small batch first; asks before changing
 gmail-organizer apply            # label everything scan matched
@@ -41,6 +42,11 @@ gmail-organizer undo --all       # reverse everything not yet undone
 ```
 
 `apply` only *adds* labels under `Organizer/`. It never archives, moves, trashes or deletes.
+
+The first `scan` or `apply` reads the whole inbox (about 40 messages a second) and keeps the
+metadata in a local cache. Later runs ask Gmail only what changed since, so they take seconds.
+Gmail keeps about a week of change history; after a longer gap the tool simply reads everything
+again. Delete `cache.db` (see `gmail-organizer where`) at any time.
 
 ## Where your data lives
 
@@ -64,7 +70,7 @@ ruff check . && ruff format --check . && pytest
 2. OAuth setup and listing recent subjects (**done**)
 3. Rules engine with SPF/DKIM trust gate, dry-run `scan` (**done**)
 4. `apply`, audit log, `undo` (**done**)
-5. Sender cache and incremental sync
+5. Local cache and incremental sync (**done**)
 6. Optional LLM fallback (Claude Haiku or a local Ollama model)
 7. Weekly review report, safe unsubscribe
 8. Setup guide for non-developers, first release

@@ -32,6 +32,7 @@ class Label(StrEnum):
     JOBS = "Jobs"
     HEALTH = "Health"
     SUBSCRIPTIONS = "Subscriptions"
+    PAYMENTS = "Payments and Bills"
     PROMOTIONS = "Promotions"
     REVIEW = "Review"
 
@@ -73,7 +74,12 @@ class RuleSet(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: int = 1
-    trusted_labels: list[Label] = Field(default_factory=lambda: [Label.BANKING, Label.INVESTMENTS])
+    trusted_labels: list[Label] = Field(
+        default_factory=lambda: [Label.BANKING, Label.INVESTMENTS, Label.PAYMENTS]
+    )
+    # Bulk mail (with List-Unsubscribe) from a domain Gmail already files some mail from under
+    # Promotions counts as Promotions too, when no other rule matched.
+    promotions_by_sender: bool = True
     rules: list[Rule] = Field(default_factory=list)
     auto_trash: list[str] = Field(default_factory=list)  # used from step 7
 
@@ -117,13 +123,23 @@ def _domain_matches(sender_domain: str, rule_domain: str) -> bool:
 
 
 def _keyword_in(subject: str, keyword: str) -> bool:
-    return re.search(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", subject) is not None
+    """Whole-word match; a keyword that starts or ends with a symbol ("order #") is not bounded
+    on that side, so "order #" matches "order #IN227504"."""
+    before = r"(?<!\w)" if keyword[:1].isalnum() else ""
+    after = r"(?!\w)" if keyword[-1:].isalnum() else ""
+    return re.search(before + re.escape(keyword) + after, subject) is not None
+
+
+def promotion_domains(messages) -> set[str]:
+    """Sender domains with at least one message in Gmail's Promotions tab."""
+    return {m.sender_domain for m in messages if "CATEGORY_PROMOTIONS" in m.label_ids}
 
 
 class Classifier:
-    def __init__(self, ruleset: RuleSet) -> None:
+    def __init__(self, ruleset: RuleSet, promo_domains: set[str] | None = None) -> None:
         self.ruleset = ruleset
         self.trusted = set(ruleset.trusted_labels)
+        self.promo_domains = promo_domains or set()
 
     def _gate(self, label: Label, message: Message, why: str) -> Decision:
         if label not in self.trusted:
@@ -162,4 +178,10 @@ class Classifier:
 
         if "CATEGORY_PROMOTIONS" in message.label_ids:
             return Decision(Label.PROMOTIONS, "Gmail's Promotions tab")
+        if (
+            self.ruleset.promotions_by_sender
+            and domain in self.promo_domains
+            and "list-unsubscribe" in message.headers
+        ):
+            return Decision(Label.PROMOTIONS, "bulk mail from a sender Gmail files as Promotions")
         return Decision(None, "no rule matched")

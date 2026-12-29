@@ -38,6 +38,22 @@ class FakeClient:
     def recent(self, limit, progress=None):
         return list(self.messages.values())[:limit]
 
+    # Enough of the Gmail client for sync: always a full read, since history "expires".
+    def get_profile(self):
+        return {"emailAddress": "test@example.com", "historyId": "1"}
+
+    def history_changes(self, start):
+        from gmail_organizer.gmail import HistoryExpired
+
+        raise HistoryExpired("expired", 404)
+
+    def list_ids(self, limit=None):
+        return [x.id for x in self.recent(limit)]
+
+    def get_messages(self, ids, progress=None, missing_ok=False):
+        by_id = {x.id: x for x in self.recent(None)}
+        return [by_id[i] for i in ids if i in by_id]
+
     def list_labels(self):
         return dict(self.labels)
 
