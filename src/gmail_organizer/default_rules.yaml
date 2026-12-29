@@ -5,13 +5,17 @@
 # subdomains count: "hdfcbank.net" also matches "alerts.hdfcbank.net"), then subject keywords,
 # then Gmail's own Promotions tab.
 #
-# Trusted labels are applied only when Gmail confirms the sender (SPF, DKIM or DMARC pass) and
+# Trusted labels (Banking, Investments, Payments and Bills) are applied only when Gmail confirms the sender (SPF, DKIM or DMARC pass) and
 # only through sender or domain rules, never subject keywords. Anything else that looks like a
 # trusted label goes to Review, because a scammer can write any subject they like.
 
 version: 1
 
-trusted_labels: [Banking, Investments]
+trusted_labels: [Banking, Investments, Payments and Bills]
+
+# Bulk mail (with an unsubscribe header) from a domain Gmail already files some mail from under
+# Promotions is labelled Promotions too, when no other rule matched. Set to false to turn off.
+promotions_by_sender: true
 
 rules:
   - label: Banking
@@ -39,6 +43,19 @@ rules:
       - paytmbank.com
       - phonepe.com
       - cred.club
+
+  - label: Payments and Bills
+    # Payment gateways and bill splitting. Trusted: fake "payment successful" mails are a
+    # common scam, so this label needs a verified sender and never comes from subject words.
+    domains:
+      - razorpay.com
+      - payu.in
+      - cashfree.com
+      - billdesk.com
+      - ccavenue.com
+      - juspay.in
+      - mobikwik.com
+      - splitwise.com
 
   - label: Investments
     domains:
@@ -76,6 +93,27 @@ rules:
       - bigbasket.com
       - tatacliq.com
       - croma.com
+      # Couriers and shipping platforms
+      - shiprocket.in
+      - velocity.in
+      - delhivery.com
+      - bluedart.com
+      - ekartlogistics.com
+      - xpressbees.com
+      - dtdc.in
+
+  - label: Shopping
+    # Order and delivery updates from shops without a domain rule (e.g. Shopify stores).
+    subject_any:
+      - out for delivery
+      - delivered
+      - shipment
+      - shipped
+      - "order #"   # quoted: an unquoted " #" starts a YAML comment
+      - order confirmed
+      - order has been
+      - order id
+      - your order
 
   - label: Travel
     domains:

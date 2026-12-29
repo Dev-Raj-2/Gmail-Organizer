@@ -240,3 +240,88 @@ def test_progress_is_reported_per_batch():
     svc = FakeService([str(i) for i in range(45)])
     GmailClient(svc, sleep=lambda s: None).recent(None, progress=lambda d, t: seen.append((d, t)))
     assert seen == [(20, 45), (40, 45), (45, 45)]
+
+
+class HistoryService:
+    def __init__(self, pages, status=None):
+        self.pages, self.status, self.calls = pages, status, []
+
+    def users(self):
+        return self
+
+    def history(self):
+        return self
+
+    def list(self, **kw):
+        self.calls.append(kw)
+        if self.status:
+            return type(
+                "R", (), {"execute": lambda _s: (_ for _ in ()).throw(_HttpErr(self.status))}
+            )()
+        return _Req(self.pages[len(self.calls) - 1])
+
+
+def test_history_changes_flattens_pages_in_order():
+    pages = [
+        {
+            "history": [{"messagesAdded": [{"message": {"id": "a"}}]}],
+            "nextPageToken": "p2",
+            "historyId": "5",
+        },
+        {
+            "history": [
+                {"labelsAdded": [{"message": {"id": "a"}, "labelIds": ["L1"]}]},
+                {"labelsRemoved": [{"message": {"id": "b"}, "labelIds": ["INBOX"]}]},
+                {"messagesDeleted": [{"message": {"id": "c"}}]},
+            ],
+            "historyId": "9",
+        },
+    ]
+    svc = HistoryService(pages)
+    changes, newest = GmailClient(svc, sleep=lambda s: None).history_changes("1")
+    assert changes == [
+        ("added", "a", ()),
+        ("labels", "a", (["L1"], [])),
+        ("labels", "b", ([], ["INBOX"])),
+        ("deleted", "c", ()),
+    ]
+    assert newest == "9"
+    assert svc.calls[1]["pageToken"] == "p2"
+
+
+def test_history_404_means_expired():
+    import pytest
+
+    from gmail_organizer.gmail import HistoryExpired
+
+    with pytest.raises(HistoryExpired):
+        GmailClient(HistoryService([], status=404), sleep=lambda s: None).history_changes("1")
+
+
+def test_missing_ok_skips_deleted_messages():
+    class Gone(FakeService):
+        def new_batch_http_request(self, callback):
+            class B(_Batch):
+                def execute(self):
+                    for rid, req in self.items:
+                        if rid == "2":
+                            self.cb(rid, None, _HttpErr(404))
+                        else:
+                            self.cb(rid, req.execute(), None)
+
+            return B(callback)
+
+    import pytest
+
+    from gmail_organizer.gmail import GmailError
+
+    client = GmailClient(Gone(["1", "2"]), sleep=lambda s: None)
+    assert [m.id for m in client.get_messages(["1", "2"], missing_ok=True)] == ["1"]
+    with pytest.raises(GmailError):
+        client.get_messages(["1", "2"])
+
+
+def test_internal_date_is_parsed():
+    raw = _raw("1")
+    raw["internalDate"] = "1767000000000"
+    assert parse_message(raw).internal_ms == 1767000000000

@@ -33,6 +33,14 @@ RETRY_STATUSES = {429, 500, 502, 503}
 class GmailError(RuntimeError):
     """A Gmail call failed for good (after retries, or with a non-retryable error)."""
 
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class HistoryExpired(GmailError):
+    """The stored historyId is too old for Gmail to answer; a full sync is needed."""
+
 
 # Pause between metadata batches. Each get costs 5 of the 250 quota units a user may spend per
 # second, so 20 gets every half second stays well inside it.
@@ -64,6 +72,7 @@ class Message:
     label_ids: tuple[str, ...] = ()
     has_attachment: bool = False
     headers: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
+    internal_ms: int = 0  # when Gmail received it, for newest-first ordering
 
     @property
     def sender_domain(self) -> str:
@@ -95,6 +104,7 @@ def parse_message(raw: dict) -> Message:
         label_ids=tuple(raw.get("labelIds", ())),
         has_attachment=has_attachment,
         headers=headers,
+        internal_ms=int(raw.get("internalDate") or 0),
     )
 
 
@@ -148,9 +158,15 @@ class GmailClient:
         return ids if limit is None else ids[:limit]
 
     def get_messages(
-        self, ids: list[str], progress: Callable[[int, int], None] | None = None
+        self,
+        ids: list[str],
+        progress: Callable[[int, int], None] | None = None,
+        missing_ok: bool = False,
     ) -> list[Message]:
-        """Fetch metadata for ``ids`` in batches, retrying rate-limited ones; keeps input order."""
+        """Fetch metadata for ``ids`` in batches, retrying rate-limited ones; keeps input order.
+
+        With ``missing_ok``, messages deleted since (404) are skipped instead of failing.
+        """
         results: dict[str, Message] = {}
         pending = list(ids)
         for attempt in range(MAX_ATTEMPTS):
@@ -162,6 +178,8 @@ class GmailClient:
                     results[request_id] = parse_message(response)
                 elif _retryable(exception):
                     retry.append(request_id)
+                elif missing_ok and _status(exception) == 404:
+                    pass
                 else:
                     fatal.append(f"{request_id}: {exception}")
 
@@ -192,6 +210,49 @@ class GmailClient:
     ) -> list[Message]:
         return self.get_messages(self.list_ids(limit), progress)
 
+    def get_profile(self) -> dict:
+        """{"emailAddress", "historyId", ...} for the signed-in account."""
+        return self._execute(self._svc.users().getProfile(userId="me"))
+
+    def history_changes(self, start_history_id: str) -> tuple[list[tuple], str]:
+        """Changes since ``start_history_id``, oldest first, and the newest historyId.
+
+        Each change is ("added" | "deleted", id, ()) or ("labels", id, (added, removed)).
+        Raises ``HistoryExpired`` when Gmail no longer keeps history that far back.
+        """
+        changes: list[tuple] = []
+        page_token = None
+        newest = start_history_id
+        while True:
+            try:
+                resp = self._execute(
+                    self._svc.users()
+                    .history()
+                    .list(
+                        userId="me",
+                        startHistoryId=start_history_id,
+                        maxResults=500,
+                        pageToken=page_token,
+                    )
+                )
+            except GmailError as exc:
+                if exc.status == 404:
+                    raise HistoryExpired(str(exc), 404) from exc
+                raise
+            for record in resp.get("history", []):
+                for item in record.get("messagesAdded", []):
+                    changes.append(("added", item["message"]["id"], ()))
+                for item in record.get("messagesDeleted", []):
+                    changes.append(("deleted", item["message"]["id"], ()))
+                for item in record.get("labelsAdded", []):
+                    changes.append(("labels", item["message"]["id"], (item["labelIds"], [])))
+                for item in record.get("labelsRemoved", []):
+                    changes.append(("labels", item["message"]["id"], ([], item["labelIds"])))
+            newest = resp.get("historyId", newest)
+            page_token = resp.get("nextPageToken")
+            if not page_token:
+                return changes, str(newest)
+
     # --- changes (need the gmail.modify scope) -------------------------------------------------
     # Only labels are ever changed. There is no delete, and trash arrives with confirmation in
     # step 7. INBOX is never removed here, so nothing is archived either.
@@ -203,7 +264,7 @@ class GmailClient:
                 return request.execute()
             except Exception as exc:
                 if not _retryable(exc) or attempt + 1 == MAX_ATTEMPTS:
-                    raise GmailError(f"Gmail request failed: {exc}") from exc
+                    raise GmailError(f"Gmail request failed: {exc}", _status(exc)) from exc
                 self._sleep(min(32.0, 2.0**attempt) + random.uniform(0, 1))  # noqa: S311
         raise AssertionError("unreachable")
 

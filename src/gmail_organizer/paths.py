@@ -38,6 +38,10 @@ def token_path() -> Path:
     return config_dir() / "token.json"
 
 
+def cache_path() -> Path:
+    return config_dir() / "cache.db"
+
+
 def audit_log_path() -> Path:
     return config_dir() / "audit.jsonl"
 

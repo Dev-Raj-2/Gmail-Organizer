@@ -9,7 +9,9 @@ from pathlib import Path
 import typer
 
 from gmail_organizer import __version__, audit, auth, paths, rules
+from gmail_organizer.cache import Cache
 from gmail_organizer.gmail import GmailClient, GmailError
+from gmail_organizer.sync import sync as sync_inbox
 
 app = typer.Typer(
     help="Organize Gmail using metadata only. Dry run by default; nothing is ever deleted.",
@@ -35,6 +37,7 @@ def where() -> None:
     typer.echo(f"credentials: {paths.credentials_path()}")
     typer.echo(f"token      : {paths.token_path()}")
     typer.echo(f"audit log  : {paths.audit_log_path()}")
+    typer.echo(f"cache      : {paths.cache_path()}")
 
 
 @app.command()
@@ -87,6 +90,23 @@ def _fetch(limit: int | None, client: GmailClient | None = None):
         raise typer.Exit(code=1) from exc
 
 
+def _inbox(limit: int | None, full: bool, client: GmailClient | None = None):
+    """Sync the local cache with Gmail, then return the inbox from it, newest first."""
+    client = client or _client()
+    try:
+        with Cache() as cache:
+            r = sync_inbox(client, cache, full=full, progress=_progress)
+            if r.mode == "full":
+                typer.echo(f"Full sync ({r.why}): {r.inbox} inbox messages cached.", err=True)
+            elif r.mode == "incremental":
+                typer.echo(
+                    f"Synced changes: {r.fetched} fetched, {r.removed} left the inbox.", err=True
+                )
+            return cache.inbox(limit)
+    except GmailError as exc:
+        _fail(exc)
+
+
 def _load_rules(path: Path | None) -> tuple[rules.RuleSet, str]:
     try:
         return rules.load_rules(path)
@@ -116,11 +136,12 @@ def scan(
     ),
     rules_file: Path | None = typer.Option(None, "--rules", help="Rules file to use."),
     show_all: bool = typer.Option(False, "--all", help="Also list messages no rule matched."),
+    full: bool = typer.Option(False, "--full", help="Re-read the whole inbox, ignoring the cache."),
 ) -> None:
     """Dry run: show which label each inbox message would get. Changes nothing."""
     ruleset, source = _load_rules(rules_file)
-    classifier = rules.Classifier(ruleset)
-    messages = _fetch(limit)
+    messages = _inbox(limit, full)
+    classifier = rules.Classifier(ruleset, rules.promotion_domains(messages))
     counts: Counter[str] = Counter()
     typer.echo(
         f"Dry run on {len(messages)} inbox messages, rules from {source}. Nothing is changed.\n"
@@ -173,12 +194,13 @@ def apply(
         None, "--sender", help="Only messages from this address or domain (e.g. airtel.com)."
     ),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
+    full: bool = typer.Option(False, "--full", help="Re-read the whole inbox, ignoring the cache."),
 ) -> None:
     """Apply the labels scan proposes. Shows the plan and asks first; every change is logged."""
     ruleset, _ = _load_rules(rules_file)
-    classifier = rules.Classifier(ruleset)
     client = _client(auth.MODIFY)
-    messages = _fetch(limit, client)
+    messages = _inbox(limit, full, client)
+    classifier = rules.Classifier(ruleset, rules.promotion_domains(messages))
     try:
         existing = client.list_labels()
     except GmailError as exc:
