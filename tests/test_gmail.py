@@ -105,3 +105,61 @@ def test_list_ids_respects_limit():
     svc = FakeService([str(i) for i in range(30)])
     assert len(GmailClient(svc).list_ids(limit=5)) == 5
     assert svc.list_calls[0]["maxResults"] == 5
+
+
+class _HttpErr(Exception):
+    def __init__(self, status):
+        super().__init__(f"HTTP {status}")
+        self.resp = type("R", (), {"status": status})()
+
+
+class FlakyService(FakeService):
+    """Rate-limits the first ``fail_rounds`` attempts for every id; other errors on demand."""
+
+    def __init__(self, ids, fail_rounds=1, status=429):
+        super().__init__(ids)
+        self.fail_rounds, self.status, self.seen = fail_rounds, status, {}
+
+    def new_batch_http_request(self, callback):
+        svc = self
+
+        class B(_Batch):
+            def execute(self):
+                for rid, req in self.items:
+                    svc.seen[rid] = svc.seen.get(rid, 0) + 1
+                    if svc.seen[rid] <= svc.fail_rounds:
+                        self.cb(rid, None, _HttpErr(svc.status))
+                    else:
+                        self.cb(rid, req.execute(), None)
+
+        return B(callback)
+
+
+def test_rate_limited_messages_are_retried_with_backoff():
+    waits = []
+    svc = FlakyService([str(i) for i in range(45)], fail_rounds=2)
+    msgs = GmailClient(svc, sleep=waits.append).get_messages([str(i) for i in range(45)])
+    assert [m.id for m in msgs] == [str(i) for i in range(45)]
+    assert len(waits) == 2 and waits[0] < waits[1]
+
+
+def test_gives_up_after_max_attempts():
+    import pytest
+
+    from gmail_organizer.gmail import MAX_ATTEMPTS, GmailError
+
+    svc = FlakyService(["1"], fail_rounds=MAX_ATTEMPTS)
+    with pytest.raises(GmailError, match="rate-limiting"):
+        GmailClient(svc, sleep=lambda s: None).get_messages(["1"])
+
+
+def test_non_retryable_error_fails_fast():
+    import pytest
+
+    from gmail_organizer.gmail import GmailError
+
+    waits = []
+    svc = FlakyService(["1"], fail_rounds=1, status=403)
+    with pytest.raises(GmailError, match="could not be fetched"):
+        GmailClient(svc, sleep=waits.append).get_messages(["1"])
+    assert waits == []

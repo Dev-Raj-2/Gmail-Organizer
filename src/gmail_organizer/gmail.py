@@ -6,7 +6,9 @@ explicit header allow-list. Nothing in this module can request bodies, raw messa
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import random
+import time
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from email.utils import parseaddr, parsedate_to_datetime
@@ -21,7 +23,21 @@ METADATA_HEADERS = (
     "List-Unsubscribe-Post",
 )
 
-BATCH_SIZE = 50  # Gmail recommends at most 50 calls per batch request.
+# Gmail allows 50 calls per batch, but each counts against a per-user concurrency limit, so a full
+# batch of metadata gets is often refused with 429. Smaller batches plus retries stay under it.
+BATCH_SIZE = 20
+MAX_ATTEMPTS = 6
+RETRY_STATUSES = {429, 500, 502, 503}
+
+
+class GmailError(RuntimeError):
+    """A Gmail call failed for good (after retries, or with a non-retryable error)."""
+
+
+def _status(exc: Exception) -> int | None:
+    resp = getattr(exc, "resp", None)
+    status = getattr(resp, "status", None)
+    return int(status) if status is not None else None
 
 
 @dataclass(frozen=True)
@@ -70,8 +86,9 @@ def parse_message(raw: dict) -> Message:
 
 
 class GmailClient:
-    def __init__(self, service) -> None:
+    def __init__(self, service, sleep: Callable[[float], None] = time.sleep) -> None:
         self._svc = service
+        self._sleep = sleep
 
     @classmethod
     def from_credentials(cls, creds) -> GmailClient:
@@ -114,23 +131,37 @@ class GmailClient:
         return ids[:limit]
 
     def get_messages(self, ids: list[str]) -> list[Message]:
-        """Fetch metadata for ``ids`` in batches, preserving input order."""
+        """Fetch metadata for ``ids`` in batches, retrying rate-limited ones; keeps input order."""
         results: dict[str, Message] = {}
-        errors: list[str] = []
+        pending = list(ids)
+        for attempt in range(MAX_ATTEMPTS):
+            retry: list[str] = []
+            fatal: list[str] = []
 
-        def _cb(request_id, response, exception):
-            if exception is not None:
-                errors.append(f"{request_id}: {exception}")
-            else:
-                results[request_id] = parse_message(response)
+            def _cb(request_id, response, exception, retry=retry, fatal=fatal):
+                if exception is None:
+                    results[request_id] = parse_message(response)
+                elif _status(exception) in RETRY_STATUSES:
+                    retry.append(request_id)
+                else:
+                    fatal.append(f"{request_id}: {exception}")
 
-        for start in range(0, len(ids), BATCH_SIZE):
-            batch = self._svc.new_batch_http_request(callback=_cb)
-            for mid in ids[start : start + BATCH_SIZE]:
-                batch.add(self._get_metadata(mid), request_id=mid)
-            batch.execute()
-        if errors:
-            raise RuntimeError("Some messages could not be fetched:\n" + "\n".join(errors))
+            for start in range(0, len(pending), BATCH_SIZE):
+                batch = self._svc.new_batch_http_request(callback=_cb)
+                for mid in pending[start : start + BATCH_SIZE]:
+                    batch.add(self._get_metadata(mid), request_id=mid)
+                batch.execute()
+            if fatal:
+                raise GmailError("Some messages could not be fetched:\n" + "\n".join(fatal))
+            if not retry:
+                break
+            pending = retry
+            if attempt + 1 < MAX_ATTEMPTS:
+                self._sleep(min(32.0, 2.0**attempt) + random.uniform(0, 1))  # noqa: S311
+        else:
+            raise GmailError(
+                f"Gmail kept rate-limiting {len(pending)} messages; try again in a minute."
+            )
         return [results[i] for i in ids if i in results]
 
     def recent(self, limit: int = 20) -> list[Message]:
