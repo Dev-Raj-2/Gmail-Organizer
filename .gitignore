@@ -1,0 +1,30 @@
+# Secrets and mailbox data: never commit. The tool keeps these in ~/.config/gmail-organizer/,
+# these patterns are a second line of defence in case someone copies them into the repo.
+credentials*.json
+client_secret*.json
+token*.json
+*.token
+audit*.jsonl
+*.sqlite
+*.sqlite3
+*.db
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
