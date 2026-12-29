@@ -4,11 +4,24 @@ build-backend = "hatchling.build"
 
 [project]
 name = "gmail-organizer"
-version = "0.0.1"
-description = "Local-first, metadata-only Gmail organizer: rules first, an optional LLM second, dry run by default."
+version = "0.1.0"
+description = "Sort your Gmail into tidy labels on your own computer. Reads senders and subjects only, previews first, undoes anything, never deletes."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
+authors = [{ name = "Dev-Raj-2" }]
+keywords = ["gmail", "email", "organizer", "labels", "privacy", "local-first", "cli", "ollama", "india"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Email",
+]
 dependencies = [
     "google-api-python-client>=2.150",
     "google-auth-oauthlib>=1.2",
@@ -17,6 +30,12 @@ dependencies = [
     "pyyaml>=6",
     "typer>=0.12",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Dev-Raj-2/Gmail-Organizer"
+Documentation = "https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/docs/setup.md"
+Issues = "https://github.com/Dev-Raj-2/Gmail-Organizer/issues"
+Changelog = "https://github.com/Dev-Raj-2/Gmail-Organizer/releases"
 
 [project.optional-dependencies]
 # Optional: suggestions from Claude (cloud). The default AI option, Ollama, needs no extra package.
@@ -28,6 +47,9 @@ gmail-organizer = "gmail_organizer.cli:app"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/gmail_organizer"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml"]
 
 [tool.ruff]
 line-length = 100

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Gmail-Organizer: sort your Gmail into tidy labels, privately, on your own computer" width="100%">
+  <img src="https://raw.githubusercontent.com/Dev-Raj-2/Gmail-Organizer/main/docs/assets/banner.svg" alt="Gmail-Organizer: sort your Gmail into tidy labels, privately, on your own computer" width="100%">
 </p>
 
 <p align="center">
@@ -8,12 +8,12 @@
   <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-cba6f7">
   <img alt="Reads headers only" src="https://img.shields.io/badge/reads-headers%20only-a6e3a1">
   <img alt="Never deletes" src="https://img.shields.io/badge/deletes-never-f38ba8">
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-f9e2af"></a>
+  <a href="https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-f9e2af"></a>
 </p>
 
 <p align="center">
   <a href="#-get-started"><b>Get started</b></a> ·
-  <a href="docs/setup.md"><b>Setup guide</b></a> ·
+  <a href="https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/docs/setup.md"><b>Setup guide</b></a> ·
   <a href="#-the-labels"><b>Labels</b></a> ·
   <a href="#-optional-ai-for-what-the-rules-miss"><b>Optional AI</b></a> ·
   <a href="#-how-it-compares"><b>How it compares</b></a>
@@ -27,7 +27,7 @@ each email and its subject line, shows you the plan before it changes anything, 
 thing.
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Gmail-Organizer sorting a sample inbox: preview, apply, undo" width="100%">
+  <img src="https://raw.githubusercontent.com/Dev-Raj-2/Gmail-Organizer/main/docs/demo.gif" alt="Gmail-Organizer sorting a sample inbox: preview, apply, undo" width="100%">
   <br><sub><i>Preview → apply → undo, on a made-up inbox. Nothing here touched a real mailbox.</i></sub>
 </p>
 
@@ -78,13 +78,13 @@ thing.
 ## 🧭 How it works
 
 <p align="center">
-  <img src="docs/assets/how-it-works.svg" alt="How it works: sender and subject go through the rules; bank, tax and investment matches need Gmail to confirm the sender or they go to Review; unknown senders can go to the optional AI; you preview every label, it is applied only when you say yes, and undo puts it all back" width="100%">
+  <img src="https://raw.githubusercontent.com/Dev-Raj-2/Gmail-Organizer/main/docs/assets/how-it-works.svg" alt="How it works: sender and subject go through the rules; bank, tax and investment matches need Gmail to confirm the sender or they go to Review; unknown senders can go to the optional AI; you preview every label, it is applied only when you say yes, and undo puts it all back" width="100%">
 </p>
 
 ## 🚀 Get started
 
 > [!TIP]
-> **New to this?** Follow the **[step-by-step setup guide](docs/setup.md)**. It covers Windows, Mac
+> **New to this?** Follow the **[step-by-step setup guide](https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/docs/setup.md)**. It covers Windows, Mac
 > and Linux, explains every Google Cloud click, and takes about 20 minutes, once.
 
 <details>
@@ -170,7 +170,7 @@ It asks Google for permission in two steps:
   hand over email text, so `scan` couldn't read your mail even if it tried.
 - **`gmail-organizer setup --modify`** asks for **modify** access, the smallest permission that can
   add labels, used only by `apply` and `undo`. That permission could technically read email text,
-  so here the promise is kept by the code: [`tests/test_no_body_access.py`](tests/test_no_body_access.py)
+  so here the promise is kept by the code: [`tests/test_no_body_access.py`](https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/tests/test_no_body_access.py)
   fails the build if anything asks for a body, an attachment or a permanent delete.
 
 ## 🤖 Optional AI for what the rules miss
@@ -188,7 +188,7 @@ For senders the rules don't know, `gmail-organizer suggest` asks an AI for one l
 | ☁️ | **Claude Haiku** (`--provider claude`) | ~1-2 US cents per 1,000 senders | Anthropic, masked, after you agree. Needs an API account from the [Claude Console](https://platform.claude.com); a claude.ai chat plan doesn't include API access |
 
 `gmail-organizer suggest --preview` shows exactly what would be sent, and sends nothing. More in
-the [setup guide, step 5](docs/setup.md#5-optional-the-free-local-ai-ollama).
+the [setup guide, step 5](https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/docs/setup.md#5-optional-the-free-local-ai-ollama).
 
 ## ✏️ Your own rules
 
@@ -205,7 +205,7 @@ rules:
     subject_any: ["order * confirmed"]   # * means "up to three words"
 ```
 
-The comments in [`default_rules.yaml`](src/gmail_organizer/default_rules.yaml) explain every option
+The comments in [`default_rules.yaml`](https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/src/gmail_organizer/default_rules.yaml) explain every option
 and the order the built-in rules follow.
 
 ## 📁 Where your data lives
@@ -251,7 +251,7 @@ ruff check . && ruff format --check . && pytest
 ```
 
 The demo GIF is recorded with [VHS](https://github.com/charmbracelet/vhs): `vhs docs/demo/demo.tape`.
-It runs the real CLI against a made-up mailbox ([`docs/demo/demo.py`](docs/demo/demo.py)) and
+It runs the real CLI against a made-up mailbox ([`docs/demo/demo.py`](https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/docs/demo/demo.py)) and
 never contacts Google.
 
 ## 🗺️ Roadmap
@@ -278,4 +278,4 @@ never contacts Google.
 
 ## 📄 Licence
 
-[MIT](LICENSE). Use it, change it, share it.
+[MIT](https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/LICENSE). Use it, change it, share it.
