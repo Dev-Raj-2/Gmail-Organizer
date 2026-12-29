@@ -20,7 +20,7 @@ def test_where_uses_config_dir(tmp_path, monkeypatch):
 
 
 def test_unbuilt_commands_exit_nonzero():
-    for cmd in ("apply", "undo", "review"):
+    for cmd in ("review",):
         assert runner.invoke(app, [cmd]).exit_code == 1, cmd
 
 

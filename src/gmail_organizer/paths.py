@@ -51,3 +51,12 @@ def write_private(path: Path, data: str) -> None:
         fh.write(data)
     os.replace(tmp, path)
     path.chmod(0o600)
+
+
+def append_private(path: Path, line: str) -> None:
+    """Append one line to ``path``, creating it 0600 if needed. Used for the audit log."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as fh:
+        fh.write(line.rstrip("\n") + "\n")
+    path.chmod(0o600)

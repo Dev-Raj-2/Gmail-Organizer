@@ -163,3 +163,52 @@ def test_non_retryable_error_fails_fast():
     with pytest.raises(GmailError, match="could not be fetched"):
         GmailClient(svc, sleep=waits.append).get_messages(["1"])
     assert waits == []
+
+
+class LabelService:
+    def __init__(self, labels):
+        self.labels, self.created, self.modified = labels, [], []
+
+    def users(self):
+        return self
+
+    def messages(self):
+        return self
+
+    def list(self, userId):  # labels().list
+        return _Req({"labels": [{"name": n, "id": i} for n, i in self.labels.items()]})
+
+    def create(self, userId, body):
+        self.created.append(body["name"])
+        self.labels[body["name"]] = "L" + str(len(self.labels))
+        return _Req({"id": self.labels[body["name"]]})
+
+    def batchModify(self, userId, body):
+        self.modified.append(body)
+        return _Req({})
+
+
+def _label_client(labels):
+    svc = LabelService(labels)
+    client = GmailClient(svc, sleep=lambda s: None)
+    svc.users = lambda: type("U", (), {"labels": lambda _s: svc, "messages": lambda _s: svc})()
+    return client, svc
+
+
+def test_ensure_labels_creates_parent_first_and_reuses_existing():
+    client, svc = _label_client({"INBOX": "INBOX", "Organizer": "L9"})
+    ids = client.ensure_labels(["Organizer/Banking", "Organizer/Travel"])
+    assert svc.created == ["Organizer/Banking", "Organizer/Travel"]
+    assert set(ids) == {"Organizer/Banking", "Organizer/Travel"}
+    client.ensure_labels(["Organizer/Banking"])
+    assert len(svc.created) == 2
+
+
+def test_batch_modify_chunks_and_refuses_archive():
+    import pytest
+
+    client, svc = _label_client({})
+    client.batch_modify([str(i) for i in range(2500)], add=["L1"])
+    assert [len(b["ids"]) for b in svc.modified] == [1000, 1000, 500]
+    with pytest.raises(ValueError):
+        client.batch_modify(["1"], remove=["INBOX"])

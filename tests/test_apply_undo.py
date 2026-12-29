@@ -1,0 +1,164 @@
+import json
+import stat
+
+import pytest
+from typer.testing import CliRunner
+
+from gmail_organizer import audit, cli, paths
+from gmail_organizer.cli import app
+from gmail_organizer.gmail import Message
+
+runner = CliRunner()
+PASS = "mx.google.com; dkim=pass header.d={d}"
+
+
+def m(mid, sender, subject="s", labels=("INBOX",)):
+    d = sender.rpartition("@")[2]
+    return Message(
+        mid,
+        "t",
+        "",
+        sender,
+        subject,
+        None,
+        labels,
+        headers={"authentication-results": PASS.format(d=d)},
+    )
+
+
+class FakeClient:
+    """Mailbox in memory. Records every change so tests can check exactly what was sent."""
+
+    def __init__(self, messages):
+        self.messages = {x.id: x for x in messages}
+        self.labels = {"INBOX": "INBOX"}
+        self.modify_calls = []
+        self.created = []
+
+    def recent(self, limit):
+        return list(self.messages.values())[:limit]
+
+    def list_labels(self):
+        return dict(self.labels)
+
+    def ensure_labels(self, names):
+        for n in ["Organizer", *names]:
+            if n not in self.labels:
+                self.labels[n] = "Label_" + str(len(self.labels))
+                self.created.append(n)
+        return {n: self.labels[n] for n in names}
+
+    def batch_modify(self, ids, add=(), remove=()):
+        assert "INBOX" not in remove
+        self.modify_calls.append((tuple(ids), tuple(add), tuple(remove)))
+        for i in ids:
+            cur = self.messages[i]
+            new = [x for x in cur.label_ids if x not in remove] + [a for a in add]
+            self.messages[i] = Message(
+                cur.id,
+                cur.thread_id,
+                "",
+                cur.sender_email,
+                cur.subject,
+                None,
+                tuple(new),
+                headers=cur.headers,
+            )
+
+
+@pytest.fixture
+def mailbox(tmp_path, monkeypatch):
+    monkeypatch.setenv(paths.ENV_OVERRIDE, str(tmp_path))
+    fake = FakeClient(
+        [
+            m("1", "noreply@swiggy.in", "Order delivered"),
+            m("2", "ebill@airtel.com", "Bill"),
+            m("3", "alerts@hdfcbank.net", "Statement"),
+            m("4", "friend@gmail.com", "Hi"),
+        ]
+    )
+    monkeypatch.setattr(cli, "_client", lambda scopes=None: fake)
+    return fake
+
+
+def test_apply_asks_and_cancel_changes_nothing(mailbox):
+    result = runner.invoke(app, ["apply"], input="n\n")
+    assert result.exit_code == 1
+    assert "Cancelled" in result.output
+    assert mailbox.modify_calls == [] and mailbox.created == []
+    assert not paths.audit_log_path().exists()
+
+
+def test_apply_labels_and_logs(mailbox):
+    result = runner.invoke(app, ["apply"], input="y\n")
+    assert result.exit_code == 0, result.output
+    assert "Organizer/Orders and Food" in result.output
+    assert mailbox.created[0] == "Organizer"
+    labelled = {i for ids, _, _ in mailbox.modify_calls for i in ids}
+    assert labelled == {"1", "2", "3"}  # the friend is untouched
+    assert all(remove == () for _, _, remove in mailbox.modify_calls)  # only ever adds
+    assert "INBOX" in mailbox.messages["1"].label_ids  # nothing archived
+
+    log = paths.audit_log_path()
+    assert stat.S_IMODE(log.stat().st_mode) == 0o600
+    rows = [json.loads(x) for x in log.read_text().splitlines()]
+    label_rows = [r for r in rows if r["action"] == "label"]
+    assert {r["message_id"] for r in label_rows} == {"1", "2", "3"}
+    row = next(r for r in label_rows if r["message_id"] == "1")
+    assert row["labels_before"] == ["INBOX"]
+    assert set(row["labels_after"]) == {"INBOX", mailbox.labels["Organizer/Orders and Food"]}
+
+
+def test_apply_twice_is_a_no_op(mailbox):
+    runner.invoke(app, ["apply", "-y"])
+    calls = len(mailbox.modify_calls)
+    result = runner.invoke(app, ["apply", "-y"])
+    assert "Nothing to do" in result.output
+    assert len(mailbox.modify_calls) == calls
+
+
+def test_apply_filters_by_sender_and_label(mailbox):
+    runner.invoke(app, ["apply", "-y", "--sender", "airtel.com"])
+    assert [ids for ids, _, _ in mailbox.modify_calls] == [("2",)]
+    runner.invoke(app, ["apply", "-y", "--label", "Banking"])
+    assert [ids for ids, _, _ in mailbox.modify_calls][-1] == ("3",)
+
+
+def test_undo_reverses_latest_run_exactly_once(mailbox):
+    runner.invoke(app, ["apply", "-y"])
+    before_undo = {i: x.label_ids for i, x in mailbox.messages.items()}
+    assert before_undo["1"] != ("INBOX",)
+
+    result = runner.invoke(app, ["undo"], input="y\n")
+    assert result.exit_code == 0, result.output
+    assert all(x.label_ids == ("INBOX",) for x in mailbox.messages.values())
+
+    again = runner.invoke(app, ["undo", "-y"])
+    assert again.exit_code == 1
+    assert "No matching run" in again.output
+
+    listing = runner.invoke(app, ["undo", "--list"]).output
+    assert "undone" in listing
+
+
+def test_undo_picks_a_specific_run(mailbox):
+    runner.invoke(app, ["apply", "-y", "--sender", "swiggy.in"])
+    first = audit.runs()[0].run_id
+    runner.invoke(app, ["apply", "-y", "--sender", "airtel.com"])
+    runner.invoke(app, ["undo", "-y", "--run", first])
+    assert mailbox.messages["1"].label_ids == ("INBOX",)
+    assert mailbox.messages["2"].label_ids != ("INBOX",)  # the other run stays
+
+
+def test_undo_skips_labels_deleted_since(mailbox):
+    runner.invoke(app, ["apply", "-y", "--sender", "swiggy.in"])
+    del mailbox.labels["Organizer/Orders and Food"]
+    assert runner.invoke(app, ["undo", "-y"]).exit_code == 0
+    assert mailbox.modify_calls[-1][2] == ()  # did not try to remove a missing label
+
+
+def test_undo_cancel(mailbox):
+    runner.invoke(app, ["apply", "-y"])
+    calls = len(mailbox.modify_calls)
+    assert runner.invoke(app, ["undo"], input="n\n").exit_code == 1
+    assert len(mailbox.modify_calls) == calls
