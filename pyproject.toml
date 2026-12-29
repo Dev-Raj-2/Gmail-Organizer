@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "gmail-organizer"
+name = "Gmail-Organizer"
 version = "0.1.0"
 description = "Sort your Gmail into tidy labels on your own computer. Reads senders and subjects only, previews first, undoes anything, never deletes."
 readme = "README.md"
