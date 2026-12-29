@@ -121,18 +121,23 @@ class GmailClient:
             )
         )
 
-    def list_ids(self, limit: int, label_ids: Iterable[str] = ("INBOX",)) -> list[str]:
-        """Newest-first message ids. ``q`` is deliberately unused: gmail.metadata forbids it."""
+    def list_ids(
+        self, limit: int | None = None, label_ids: Iterable[str] = ("INBOX",)
+    ) -> list[str]:
+        """Newest-first message ids; all of them when ``limit`` is None.
+
+        ``q`` is deliberately unused: the gmail.metadata scope forbids it.
+        """
         ids: list[str] = []
         page_token = None
-        while len(ids) < limit:
+        while limit is None or len(ids) < limit:
             resp = self._execute(
                 self._svc.users()
                 .messages()
                 .list(
                     userId="me",
                     labelIds=list(label_ids),
-                    maxResults=min(500, limit - len(ids)),
+                    maxResults=500 if limit is None else min(500, limit - len(ids)),
                     pageToken=page_token,
                 )
             )
@@ -140,9 +145,11 @@ class GmailClient:
             page_token = resp.get("nextPageToken")
             if not page_token:
                 break
-        return ids[:limit]
+        return ids if limit is None else ids[:limit]
 
-    def get_messages(self, ids: list[str]) -> list[Message]:
+    def get_messages(
+        self, ids: list[str], progress: Callable[[int, int], None] | None = None
+    ) -> list[Message]:
         """Fetch metadata for ``ids`` in batches, retrying rate-limited ones; keeps input order."""
         results: dict[str, Message] = {}
         pending = list(ids)
@@ -165,6 +172,8 @@ class GmailClient:
                 for mid in pending[start : start + BATCH_SIZE]:
                     batch.add(self._get_metadata(mid), request_id=mid)
                 batch.execute()
+                if progress and attempt == 0:
+                    progress(min(start + BATCH_SIZE, len(pending)), len(pending))
             if fatal:
                 raise GmailError("Some messages could not be fetched:\n" + "\n".join(fatal))
             if not retry:
@@ -178,8 +187,10 @@ class GmailClient:
             )
         return [results[i] for i in ids if i in results]
 
-    def recent(self, limit: int = 20) -> list[Message]:
-        return self.get_messages(self.list_ids(limit))
+    def recent(
+        self, limit: int | None = 20, progress: Callable[[int, int], None] | None = None
+    ) -> list[Message]:
+        return self.get_messages(self.list_ids(limit), progress)
 
     # --- changes (need the gmail.modify scope) -------------------------------------------------
     # Only labels are ever changed. There is no delete, and trash arrives with confirmation in

@@ -60,7 +60,7 @@ def test_scan_is_a_dry_run(tmp_path, monkeypatch):
         return Message(i, "t", "", sender, subject, None, ("INBOX",), headers={})
 
     class FakeClient:
-        def recent(self, limit):
+        def recent(self, limit, progress=None):
             return [m("1", "noreply@swiggy.in", "Order"), m("2", "pal@gmail.com", "Hi")]
 
     monkeypatch.setenv("GMAIL_ORGANIZER_HOME", str(tmp_path))

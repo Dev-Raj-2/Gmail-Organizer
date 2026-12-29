@@ -35,7 +35,7 @@ class FakeClient:
         self.modify_calls = []
         self.created = []
 
-    def recent(self, limit):
+    def recent(self, limit, progress=None):
         return list(self.messages.values())[:limit]
 
     def list_labels(self):

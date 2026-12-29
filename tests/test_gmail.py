@@ -226,3 +226,17 @@ def test_batch_modify_chunks_and_refuses_archive():
     assert [len(b["ids"]) for b in svc.modified] == [1000, 1000, 500]
     with pytest.raises(ValueError):
         client.batch_modify(["1"], remove=["INBOX"])
+
+
+def test_list_ids_without_limit_reads_every_page():
+    svc = FakeService([str(i) for i in range(30)], pages=3)
+    assert GmailClient(svc).list_ids() == [str(i) for i in range(30)]
+    assert len(svc.list_calls) == 3
+    assert all(c["maxResults"] == 500 for c in svc.list_calls)
+
+
+def test_progress_is_reported_per_batch():
+    seen = []
+    svc = FakeService([str(i) for i in range(45)])
+    GmailClient(svc, sleep=lambda s: None).recent(None, progress=lambda d, t: seen.append((d, t)))
+    assert seen == [(20, 45), (40, 45), (45, 45)]
