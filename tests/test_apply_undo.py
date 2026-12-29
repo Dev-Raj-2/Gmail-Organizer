@@ -136,7 +136,7 @@ def test_undo_reverses_latest_run_exactly_once(mailbox):
 
     again = runner.invoke(app, ["undo", "-y"])
     assert again.exit_code == 1
-    assert "No matching run" in again.output
+    assert "Nothing to undo" in again.output
 
     listing = runner.invoke(app, ["undo", "--list"]).output
     assert "undone" in listing
@@ -173,3 +173,43 @@ def test_without_a_terminal_apply_refuses_unless_yes(mailbox, monkeypatch):
     assert mailbox.modify_calls == [] and mailbox.created == []
     assert runner.invoke(app, ["apply", "--yes"]).exit_code == 0
     assert mailbox.modify_calls
+
+
+def test_undo_all_reverses_every_run(mailbox):
+    runner.invoke(app, ["apply", "-y", "--sender", "swiggy.in"])
+    runner.invoke(app, ["apply", "-y", "--sender", "airtel.com"])
+    result = runner.invoke(app, ["undo", "--all", "-y"])
+    assert result.exit_code == 0, result.output
+    assert "2 messages from 2 run(s)" in result.output
+    assert all(x.label_ids == ("INBOX",) for x in mailbox.messages.values())
+    assert all(r.undone for r in audit.runs())
+
+
+def test_undo_by_sender_spans_runs_and_leaves_others(mailbox):
+    mailbox.messages["5"] = m("5", "update@airtel.com", "Receipt")
+    runner.invoke(app, ["apply", "-y", "--sender", "ebill@airtel.com"])  # run 1: message 2
+    runner.invoke(app, ["apply", "-y"])  # run 2: messages 1, 3, 5
+    result = runner.invoke(app, ["undo", "--sender", "airtel.com", "-y"])
+    assert result.exit_code == 0, result.output
+    assert mailbox.messages["2"].label_ids == ("INBOX",)
+    assert mailbox.messages["5"].label_ids == ("INBOX",)
+    assert mailbox.messages["1"].label_ids != ("INBOX",)  # swiggy keeps its label
+    listing = runner.invoke(app, ["undo", "--list"]).output
+    assert "partly undone (2 left)" in listing  # run 2 still has swiggy and hdfc
+    # The rest of run 2 can still be undone; airtel is not reversed twice.
+    calls = len(mailbox.modify_calls)
+    runner.invoke(app, ["undo", "-y"])
+    reversed_ids = {i for ids, _, _ in mailbox.modify_calls[calls:] for i in ids}
+    assert reversed_ids == {"1", "3"}
+
+
+def test_undo_run_and_all_conflict(mailbox):
+    assert runner.invoke(app, ["undo", "--all", "--run", "x"]).exit_code == 1
+
+
+def test_sender_matches():
+    assert audit.sender_matches("ebill@airtel.com", "airtel.com")
+    assert audit.sender_matches("x@mail.airtel.com", "@airtel.com")
+    assert audit.sender_matches("ebill@airtel.com", "EBILL@airtel.com")
+    assert not audit.sender_matches("x@notairtel.com", "airtel.com")
+    assert not audit.sender_matches("x@airtel.com", "")

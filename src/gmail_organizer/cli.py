@@ -184,17 +184,12 @@ def apply(
     except GmailError as exc:
         _fail(exc)
 
-    sender_filter = (sender or "").lower().lstrip("@")
     plan: dict[rules.Label, list[tuple]] = {}
     for m in messages:
         d = classifier.classify(m)
         if d.label is None or (only and d.label not in only):
             continue
-        if sender_filter and not (
-            m.sender_email == sender_filter
-            or m.sender_domain == sender_filter
-            or m.sender_domain.endswith("." + sender_filter)
-        ):
+        if sender and not audit.sender_matches(m.sender_email, sender):
             continue
         if existing.get(d.label.gmail_name) in m.label_ids:
             continue  # already labelled
@@ -252,66 +247,89 @@ def apply(
 
 @app.command()
 def undo(
-    run: str | None = typer.Option(None, "--run", help="Run id to reverse. Default: the latest."),
+    run: str | None = typer.Option(None, "--run", help="Reverse this run id."),
+    all_runs: bool = typer.Option(False, "--all", help="Reverse every change not yet undone."),
+    sender: str | None = typer.Option(
+        None, "--sender", help="Reverse labels added to this address or domain, in any run."
+    ),
     list_runs: bool = typer.Option(False, "--list", help="List apply runs and exit."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
 ) -> None:
-    """Reverse one apply run exactly, using the labels recorded before and after."""
+    """Reverse label changes exactly. Default: the latest apply run."""
     entries = audit.read_all()
     summaries = audit.runs(entries)
     if list_runs:
         if not summaries:
             typer.echo("No apply runs recorded yet.")
         for r in summaries:
-            state = "undone" if r.undone else "active"
+            if r.undone:
+                state = "undone"
+            elif r.remaining < r.changes:
+                state = f"partly undone ({r.remaining} left)"
+            else:
+                state = "active"
             typer.echo(f"{r.run_id}  {r.started}  {r.changes:>5} messages  {state}")
         return
-    active = [r for r in summaries if not r.undone]
-    target = (
-        next((r for r in summaries if r.run_id == run), None)
-        if run
-        else (active[-1] if active else None)
-    )
-    if target is None:
-        typer.echo("No matching run to undo. See: gmail-organizer undo --list", err=True)
-        raise typer.Exit(code=1)
-    if target.undone:
-        typer.echo(f"Run {target.run_id} was already undone.", err=True)
+    if run and all_runs:
+        typer.echo("Use either --run or --all, not both.", err=True)
         raise typer.Exit(code=1)
 
-    plan = audit.reversal_plan(target.run_id, entries)
-    count = sum(len(v) for v in plan.values())
-    question = f"Reverse run {target.run_id} ({count} messages, from {target.started})?"
-    if not yes and not _confirm(question):
+    changes = audit.active_changes(entries)
+    if run:
+        if not any(r.run_id == run for r in summaries):
+            typer.echo(f"No run {run}. See: gmail-organizer undo --list", err=True)
+            raise typer.Exit(code=1)
+        changes = [e for e in changes if e.run_id == run]
+        scope = f"run {run}"
+    elif all_runs or sender:
+        scope = "all runs"
+    else:
+        latest = next((r for r in reversed(summaries) if not r.undone), None)
+        changes = [e for e in changes if latest and e.run_id == latest.run_id]
+        scope = f"run {latest.run_id}" if latest else "the latest run"
+    if sender:
+        changes = [e for e in changes if audit.sender_matches(e.sender, sender)]
+        scope += f", sender {sender}"
+    if not changes:
+        typer.echo(f"Nothing to undo in {scope}. See: gmail-organizer undo --list", err=True)
+        raise typer.Exit(code=1)
+
+    plan = audit.reversal_plan(changes)
+    count = len({e.message_id for e in changes})
+    n_runs = len({e.run_id for e in changes})
+    typer.echo(f"Undo plan: {count} messages from {n_runs} run(s) ({scope}).")
+    if not yes and not _confirm(f"Remove the labels added to {count} messages?"):
         typer.echo("Cancelled. Nothing was changed.")
         raise typer.Exit(code=1)
 
     client = _client(auth.MODIFY)
     try:
         live_ids = set(client.list_labels().values())
-        for (add, remove), ids in plan.items():
+        undo_id = audit.new_run_id()
+        for (add, remove), group in plan.items():
             # A label the user deleted since cannot be removed (and is already gone).
             client.batch_modify(
-                ids,
+                sorted({e.message_id for e in group}),
                 add=[a for a in add if a in live_ids],
                 remove=[r for r in remove if r in live_ids],
             )
             audit.write(
                 [
                     audit.Entry(
-                        audit.new_run_id(),
+                        undo_id,
                         "undo",
-                        message_id=mid,
+                        message_id=e.message_id,
+                        sender=e.sender,
                         labels_before=list(remove),
                         labels_after=list(add),
-                        undoes=target.run_id,
+                        undoes=e.run_id,
                     )
-                    for mid in ids
+                    for e in group
                 ]
             )
     except GmailError as exc:
         _fail(exc)
-    typer.echo(f"Reversed {count} messages from run {target.run_id}.")
+    typer.echo(f"Reversed {count} messages ({scope}).")
 
 
 @app.command()

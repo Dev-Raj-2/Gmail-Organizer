@@ -36,6 +36,8 @@ gmail-organizer apply --sender airtel.com   # try a small batch first; asks befo
 gmail-organizer apply            # label everything scan matched
 gmail-organizer undo --list      # every apply run, from the audit log
 gmail-organizer undo             # reverse the latest run exactly
+gmail-organizer undo --sender airtel.com   # reverse one sender's labels, across runs
+gmail-organizer undo --all       # reverse everything not yet undone
 ```
 
 `apply` only *adds* labels under `Organizer/`. It never archives, moves, trashes or deletes.
