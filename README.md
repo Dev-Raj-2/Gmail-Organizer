@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Dev-Raj-2/Gmail-Organizer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Dev-Raj-2/Gmail-Organizer/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://pypi.org/project/gmail-organizer/"><img alt="PyPI" src="https://img.shields.io/pypi/v/gmail-organizer?color=89b4fa&label=pypi"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-89b4fa?logo=python&logoColor=white">
   <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-cba6f7">
   <img alt="Reads headers only" src="https://img.shields.io/badge/reads-headers%20only-a6e3a1">
@@ -94,7 +95,7 @@ thing.
 1. Install Python 3.11+ and [pipx](https://pipx.pypa.io).
 2. Install the tool:
    ```bash
-   pipx install https://github.com/Dev-Raj-2/Gmail-Organizer/archive/refs/heads/main.zip
+   pipx install gmail-organizer
    ```
 3. In [Google Cloud](https://console.cloud.google.com): create a project, enable the Gmail API, set
    up the consent screen (External, add yourself as a test user), create a **Desktop app** OAuth
@@ -263,8 +264,8 @@ never contacts Google.
 - [x] Local cache and fast incremental sync
 - [x] Optional AI (Ollama or Claude Haiku)
 - [x] Setup guide for non-developers
+- [x] First release on PyPI (0.1.0)
 - [ ] Weekly review report and safe unsubscribe
-- [ ] First release on PyPI
 - [ ] Export rules as native Gmail filters (gmailctl)
 
 ## 🙏 Thanks

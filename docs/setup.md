@@ -53,7 +53,7 @@ py -m pipx ensurepath
 Close and reopen PowerShell, then:
 
 ```powershell
-pipx install https://github.com/Dev-Raj-2/Gmail-Organizer/archive/refs/heads/main.zip
+pipx install gmail-organizer
 ```
 
 **Mac and Linux:**
@@ -66,12 +66,12 @@ python3 -m pipx ensurepath
 Close and reopen the terminal, then:
 
 ```bash
-pipx install https://github.com/Dev-Raj-2/Gmail-Organizer/archive/refs/heads/main.zip
+pipx install gmail-organizer
 ```
 
 Check it worked: `gmail-organizer version`
 
-To update later, run the same `pipx install ... --force` command again.
+To update later: `pipx upgrade gmail-organizer`. To try the newest, unreleased code instead: `pipx install --force https://github.com/Dev-Raj-2/Gmail-Organizer/archive/refs/heads/main.zip`.
 
 ## 3. Create your Google Cloud project
 
