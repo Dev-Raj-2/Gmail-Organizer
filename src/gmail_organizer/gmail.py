@@ -34,10 +34,23 @@ class GmailError(RuntimeError):
     """A Gmail call failed for good (after retries, or with a non-retryable error)."""
 
 
+# Pause between metadata batches. Each get costs 5 of the 250 quota units a user may spend per
+# second, so 20 gets every half second stays well inside it.
+BATCH_PAUSE = 0.5
+
+
 def _status(exc: Exception) -> int | None:
     resp = getattr(exc, "resp", None)
     status = getattr(resp, "status", None)
     return int(status) if status is not None else None
+
+
+def _retryable(exc: Exception) -> bool:
+    """429/5xx, and 403s that are really rate limits (Gmail reports both ways)."""
+    status = _status(exc)
+    if status in RETRY_STATUSES:
+        return True
+    return status == 403 and "ratelimitexceeded" in str(exc).lower()
 
 
 @dataclass(frozen=True)
@@ -113,7 +126,7 @@ class GmailClient:
         ids: list[str] = []
         page_token = None
         while len(ids) < limit:
-            resp = (
+            resp = self._execute(
                 self._svc.users()
                 .messages()
                 .list(
@@ -122,7 +135,6 @@ class GmailClient:
                     maxResults=min(500, limit - len(ids)),
                     pageToken=page_token,
                 )
-                .execute()
             )
             ids.extend(m["id"] for m in resp.get("messages", []))
             page_token = resp.get("nextPageToken")
@@ -141,12 +153,14 @@ class GmailClient:
             def _cb(request_id, response, exception, retry=retry, fatal=fatal):
                 if exception is None:
                     results[request_id] = parse_message(response)
-                elif _status(exception) in RETRY_STATUSES:
+                elif _retryable(exception):
                     retry.append(request_id)
                 else:
                     fatal.append(f"{request_id}: {exception}")
 
             for start in range(0, len(pending), BATCH_SIZE):
+                if start:
+                    self._sleep(BATCH_PAUSE)
                 batch = self._svc.new_batch_http_request(callback=_cb)
                 for mid in pending[start : start + BATCH_SIZE]:
                     batch.add(self._get_metadata(mid), request_id=mid)
@@ -177,7 +191,7 @@ class GmailClient:
             try:
                 return request.execute()
             except Exception as exc:
-                if _status(exc) not in RETRY_STATUSES or attempt + 1 == MAX_ATTEMPTS:
+                if not _retryable(exc) or attempt + 1 == MAX_ATTEMPTS:
                     raise GmailError(f"Gmail request failed: {exc}") from exc
                 self._sleep(min(32.0, 2.0**attempt) + random.uniform(0, 1))  # noqa: S311
         raise AssertionError("unreachable")

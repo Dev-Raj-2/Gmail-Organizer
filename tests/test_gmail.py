@@ -136,11 +136,25 @@ class FlakyService(FakeService):
 
 
 def test_rate_limited_messages_are_retried_with_backoff():
+    from gmail_organizer.gmail import BATCH_PAUSE
+
     waits = []
     svc = FlakyService([str(i) for i in range(45)], fail_rounds=2)
     msgs = GmailClient(svc, sleep=waits.append).get_messages([str(i) for i in range(45)])
     assert [m.id for m in msgs] == [str(i) for i in range(45)]
-    assert len(waits) == 2 and waits[0] < waits[1]
+    backoffs = [w for w in waits if w != BATCH_PAUSE]
+    assert len(backoffs) == 2 and backoffs[0] < backoffs[1]
+    assert BATCH_PAUSE in waits  # 45 ids = 3 batches, paced
+
+
+def test_403_rate_limit_is_retried_but_other_403_is_not():
+    from gmail_organizer.gmail import _retryable
+
+    limited = _HttpErr(403)
+    limited.args = ("403 ... 'reason': 'rateLimitExceeded'",)
+    assert _retryable(limited)
+    assert not _retryable(_HttpErr(403))
+    assert _retryable(_HttpErr(429)) and _retryable(_HttpErr(503))
 
 
 def test_gives_up_after_max_attempts():
