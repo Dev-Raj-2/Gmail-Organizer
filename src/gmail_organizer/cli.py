@@ -74,9 +74,14 @@ def _client(scopes=auth.READ) -> GmailClient:
     return GmailClient.from_credentials(creds)
 
 
-def _fetch(limit: int, client: GmailClient | None = None):
+def _progress(done: int, total: int) -> None:
+    if total > 200 and (done % 200 < 20 or done == total):
+        typer.echo(f"  fetched {done}/{total}", err=True)
+
+
+def _fetch(limit: int | None, client: GmailClient | None = None):
     try:
-        return (client or _client()).recent(limit)
+        return (client or _client()).recent(limit, _progress)
     except GmailError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc
@@ -106,7 +111,9 @@ def init_rules(
 
 @app.command()
 def scan(
-    limit: int = typer.Option(100, "--limit", "-n", min=1, max=2000, help="How many messages."),
+    limit: int | None = typer.Option(
+        None, "--limit", "-n", min=1, help="Only the newest N messages. Default: the whole inbox."
+    ),
     rules_file: Path | None = typer.Option(None, "--rules", help="Rules file to use."),
     show_all: bool = typer.Option(False, "--all", help="Also list messages no rule matched."),
 ) -> None:
@@ -115,7 +122,9 @@ def scan(
     classifier = rules.Classifier(ruleset)
     messages = _fetch(limit)
     counts: Counter[str] = Counter()
-    typer.echo(f"Dry run on {len(messages)} messages, rules from {source}. Nothing is changed.\n")
+    typer.echo(
+        f"Dry run on {len(messages)} inbox messages, rules from {source}. Nothing is changed.\n"
+    )
     for m in messages:
         d = classifier.classify(m)
         name = d.label.gmail_name if d.label else "(unclassified)"
@@ -153,7 +162,9 @@ def _fail(exc: Exception) -> None:
 
 @app.command()
 def apply(
-    limit: int = typer.Option(100, "--limit", "-n", min=1, max=2000, help="How many messages."),
+    limit: int | None = typer.Option(
+        None, "--limit", "-n", min=1, help="Only the newest N messages. Default: the whole inbox."
+    ),
     rules_file: Path | None = typer.Option(None, "--rules", help="Rules file to use."),
     only: list[rules.Label] = typer.Option(
         [], "--label", "-l", help="Only apply this label (repeatable)."
