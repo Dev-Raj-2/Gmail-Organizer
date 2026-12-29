@@ -110,3 +110,10 @@ def test_refresh_failure_asks_for_setup(monkeypatch):
 def test_setup_needs_client_file():
     with pytest.raises(auth.AuthError, match="credentials.json"):
         auth.setup(store=auth.KeyringTokenStore(MemoryKeyring()))
+
+
+def test_modify_token_also_serves_reads():
+    store = auth.KeyringTokenStore(MemoryKeyring())
+    store.save(_token(auth.MODIFY))
+    assert auth.load_credentials(auth.READ, store=store).token == "access"
+    assert auth.load_credentials(auth.MODIFY, store=store).token == "access"

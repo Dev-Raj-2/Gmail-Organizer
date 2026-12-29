@@ -166,3 +166,57 @@ class GmailClient:
 
     def recent(self, limit: int = 20) -> list[Message]:
         return self.get_messages(self.list_ids(limit))
+
+    # --- changes (need the gmail.modify scope) -------------------------------------------------
+    # Only labels are ever changed. There is no delete, and trash arrives with confirmation in
+    # step 7. INBOX is never removed here, so nothing is archived either.
+
+    def _execute(self, request):
+        """Execute one request, retrying rate limits and server errors with backoff."""
+        for attempt in range(MAX_ATTEMPTS):
+            try:
+                return request.execute()
+            except Exception as exc:
+                if _status(exc) not in RETRY_STATUSES or attempt + 1 == MAX_ATTEMPTS:
+                    raise GmailError(f"Gmail request failed: {exc}") from exc
+                self._sleep(min(32.0, 2.0**attempt) + random.uniform(0, 1))  # noqa: S311
+        raise AssertionError("unreachable")
+
+    def list_labels(self) -> dict[str, str]:
+        """Return {label name: label id} for every label in the mailbox."""
+        resp = self._execute(self._svc.users().labels().list(userId="me"))
+        return {lab["name"]: lab["id"] for lab in resp.get("labels", [])}
+
+    def ensure_labels(self, names: Iterable[str]) -> dict[str, str]:
+        """Create any missing labels (parents first) and return {name: id} for ``names``."""
+        existing = self.list_labels()
+        wanted: list[str] = []
+        for name in names:
+            parts = name.split("/")
+            for i in range(1, len(parts) + 1):
+                prefix = "/".join(parts[:i])
+                if prefix not in wanted:
+                    wanted.append(prefix)
+        for name in wanted:
+            if name not in existing:
+                body = {
+                    "name": name,
+                    "labelListVisibility": "labelShow",
+                    "messageListVisibility": "show",
+                }
+                created = self._execute(self._svc.users().labels().create(userId="me", body=body))
+                existing[name] = created["id"]
+        return {n: existing[n] for n in names}
+
+    def batch_modify(
+        self, ids: list[str], add: Iterable[str] = (), remove: Iterable[str] = ()
+    ) -> None:
+        """Add and/or remove label ids on up to any number of messages (1000 per call)."""
+        add, remove = list(add), list(remove)
+        if "INBOX" in remove:
+            raise ValueError("refusing to remove INBOX: archiving is not supported")
+        if not ids or not (add or remove):
+            return
+        for start in range(0, len(ids), 1000):
+            body = {"ids": ids[start : start + 1000], "addLabelIds": add, "removeLabelIds": remove}
+            self._execute(self._svc.users().messages().batchModify(userId="me", body=body))

@@ -15,9 +15,30 @@ default**, and **never deletes** anything.
 | Message bodies and attachments | **No.** The code never requests them, and a test enforces it |
 | Permanently delete mail | **No.** Not possible with the scope used |
 
-The tool asks for the `gmail.modify` scope, the smallest one that allows applying labels. That
-scope *technically* allows reading bodies; this project keeps the promise in code instead
-(`tests/test_no_body_access.py` fails the build if anything requests a body).
+Permissions come in two steps:
+
+- `gmail-organizer setup` asks only for `gmail.metadata`. Google itself refuses to return message
+  bodies to this scope, so `list` and `scan` cannot see your mail's content even in theory.
+- `gmail-organizer setup --modify` asks for `gmail.modify`, the smallest scope that can apply
+  labels, and is needed only by `apply` and `undo`. That scope *technically* allows reading
+  bodies, so the promise is kept in code (`tests/test_no_body_access.py` fails the build if
+  anything requests a body, an attachment, or a permanent delete).
+
+## Usage
+
+```bash
+gmail-organizer setup            # sign in, read-only
+gmail-organizer list             # newest 20: date, sender, subject
+gmail-organizer init-rules       # copy the default rules to your config folder to edit
+gmail-organizer scan --all       # dry run: which label each message would get
+gmail-organizer setup --modify   # allow label changes (once)
+gmail-organizer apply --sender airtel.com   # try a small batch first; asks before changing
+gmail-organizer apply            # label everything scan matched
+gmail-organizer undo --list      # every apply run, from the audit log
+gmail-organizer undo             # reverse the latest run exactly
+```
+
+`apply` only *adds* labels under `Organizer/`. It never archives, moves, trashes or deletes.
 
 ## Where your data lives
 
@@ -38,9 +59,9 @@ ruff check . && ruff format --check . && pytest
 ## Roadmap
 
 1. Project scaffold, CI, secret scanning (**done**)
-2. OAuth setup and listing recent subjects
-3. Rules engine with SPF/DKIM trust gate, dry-run `scan`
-4. `apply`, audit log, `undo`
+2. OAuth setup and listing recent subjects (**done**)
+3. Rules engine with SPF/DKIM trust gate, dry-run `scan` (**done**)
+4. `apply`, audit log, `undo` (**done**)
 5. Sender cache and incremental sync
 6. Optional LLM fallback (Claude Haiku or a local Ollama model)
 7. Weekly review report, safe unsubscribe

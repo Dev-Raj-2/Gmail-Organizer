@@ -125,7 +125,9 @@ def load_credentials(scopes: Sequence[str] = READ, store: TokenStore | None = No
     if not raw:
         raise AuthError("Not signed in. Run: gmail-organizer setup")
     creds = Credentials.from_authorized_user_info(json.loads(raw))
-    if not creds.has_scopes(list(scopes)):
+    # A modify token can also read metadata, so READ is satisfied by either level.
+    acceptable = [READ, MODIFY] if tuple(scopes) == READ else [tuple(scopes)]
+    if not any(creds.has_scopes(list(s)) for s in acceptable):
         raise AuthError(
             "The saved sign-in does not grant the permission this command needs. "
             "Run: gmail-organizer setup" + (" --modify" if tuple(scopes) == MODIFY else "")
