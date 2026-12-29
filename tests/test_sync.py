@@ -1,3 +1,4 @@
+import os
 import stat
 
 import pytest
@@ -65,7 +66,7 @@ def cache(tmp_path):
 def test_cache_file_is_private(tmp_path):
     with Cache(tmp_path / "c.db"):
         pass
-    assert stat.S_IMODE((tmp_path / "c.db").stat().st_mode) == 0o600
+    assert os.name == "nt" or stat.S_IMODE((tmp_path / "c.db").stat().st_mode) == 0o600
 
 
 def test_cache_roundtrip_newest_first(cache):
@@ -155,3 +156,13 @@ def test_full_flag_forces_a_reread(cache):
     sync(g, cache)
     assert sync(g, cache, full=True).mode == "full"
     assert g.list_calls == 2
+
+
+def test_suggestions_survive_full_sync_but_not_account_switch(cache):
+    g = FakeGmail([msg("1")])
+    sync(g, cache)
+    cache.save_suggestion("a@x.com", "Promotions", "high", "ollama m")
+    sync(g, cache, full=True)
+    assert "a@x.com" in cache.suggestions()
+    sync(FakeGmail([msg("2")], account="other@example.com"), cache)
+    assert cache.suggestions() == {}

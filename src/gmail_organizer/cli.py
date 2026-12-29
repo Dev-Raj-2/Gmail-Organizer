@@ -8,9 +8,10 @@ from pathlib import Path
 
 import typer
 
-from gmail_organizer import __version__, audit, auth, paths, rules
+from gmail_organizer import __version__, audit, auth, llm, paths, rules
 from gmail_organizer.cache import Cache
 from gmail_organizer.gmail import GmailClient, GmailError
+from gmail_organizer.redact import guess_names, is_person, redact_sender, redact_subject
 from gmail_organizer.sync import sync as sync_inbox
 
 app = typer.Typer(
@@ -107,6 +108,13 @@ def _inbox(limit: int | None, full: bool, client: GmailClient | None = None):
         _fail(exc)
 
 
+def _classifier(ruleset: rules.RuleSet, messages) -> rules.Classifier:
+    """Rules first, then Gmail's own signals, then any saved AI suggestions."""
+    with Cache() as cache:
+        suggestions = cache.suggestions()
+    return rules.Classifier(ruleset, rules.promotion_domains(messages), suggestions)
+
+
 def _load_rules(path: Path | None) -> tuple[rules.RuleSet, str]:
     try:
         return rules.load_rules(path)
@@ -141,7 +149,7 @@ def scan(
     """Dry run: show which label each inbox message would get. Changes nothing."""
     ruleset, source = _load_rules(rules_file)
     messages = _inbox(limit, full)
-    classifier = rules.Classifier(ruleset, rules.promotion_domains(messages))
+    classifier = _classifier(ruleset, messages)
     counts: Counter[str] = Counter()
     typer.echo(
         f"Dry run on {len(messages)} inbox messages, rules from {source}. Nothing is changed.\n"
@@ -152,12 +160,29 @@ def scan(
         counts[name] += 1
         if d.label is None and not show_all:
             continue
-        typer.echo(f"{name:<26} {m.sender_email[:30]:<30} {m.subject[:50]:<50}  [{d.reason}]")
+        typer.echo(
+            f"{_paint(name)} {m.sender_email[:30]:<30} {m.subject[:50]:<50}  "
+            + _dim(f"[{d.reason}]")
+        )
     typer.echo("\nSummary:")
     for name, n in counts.most_common():
-        typer.echo(f"  {name:<26} {n}")
+        typer.echo(f"  {_paint(name)} {n}")
     if counts["(unclassified)"] and not show_all:
         typer.echo("Unclassified messages are hidden; pass --all to list them.")
+
+
+def _paint(name: str, width: int = 33) -> str:
+    """A label name padded to ``width``, coloured on a terminal (plain text when piped)."""
+    text = f"{name:<{width}}"
+    if name.startswith("(unclassified"):
+        return typer.style(text, dim=True)
+    if name.endswith("/Review") or name.startswith("Review"):
+        return typer.style(text, fg=typer.colors.YELLOW, bold=True)
+    return typer.style(text, fg=typer.colors.CYAN)
+
+
+def _dim(text: str) -> str:
+    return typer.style(text, dim=True)
 
 
 def _interactive() -> bool:
@@ -200,50 +225,77 @@ def apply(
     ruleset, _ = _load_rules(rules_file)
     client = _client(auth.MODIFY)
     messages = _inbox(limit, full, client)
-    classifier = rules.Classifier(ruleset, rules.promotion_domains(messages))
+    classifier = _classifier(ruleset, messages)
     try:
         existing = client.list_labels()
     except GmailError as exc:
         _fail(exc)
 
-    plan: dict[rules.Label, list[tuple]] = {}
+    prefix = rules.PARENT_LABEL + "/"
+    organizer = {lid: name for name, lid in existing.items() if name.startswith(prefix)}
+    ours = audit.labels_set_by_us(audit.active_changes())
+
+    # (label, Organizer label ids to take off) -> [(message, decision)]
+    plan: dict[tuple[rules.Label, tuple[str, ...]], list[tuple]] = {}
+    hand_labelled = 0
     for m in messages:
         d = classifier.classify(m)
         if d.label is None or (only and d.label not in only):
             continue
         if sender and not audit.sender_matches(m.sender_email, sender):
             continue
-        if existing.get(d.label.gmail_name) in m.label_ids:
+        current = {lid for lid in m.label_ids if lid in organizer}
+        if current != ours.get(m.id, set()) & set(organizer):
+            hand_labelled += 1  # you changed its Organizer label in Gmail: leave it alone
+            continue
+        target = existing.get(d.label.gmail_name)
+        if current == {target}:
             continue  # already labelled
-        plan.setdefault(d.label, []).append((m, d))
+        plan.setdefault((d.label, tuple(sorted(current - {target}))), []).append((m, d))
 
+    if hand_labelled:
+        typer.echo(
+            f"Skipped {hand_labelled} messages whose Organizer label you changed in Gmail yourself."
+        )
     if not plan:
         typer.echo("Nothing to do: every matched message already has its label.")
         return
     total = sum(len(v) for v in plan.values())
+    labels = sorted({label for label, _ in plan}, key=list(rules.Label).index)
     to_create = sorted(
-        {n for n in [rules.PARENT_LABEL, *(lab.gmail_name for lab in plan)] if n not in existing}
+        {n for n in [rules.PARENT_LABEL, *(lab.gmail_name for lab in labels)] if n not in existing}
     )
     typer.echo(
-        f"Checked {len(messages)} messages. Plan (labels are only added; nothing moved or deleted):"
+        f"Checked {len(messages)} messages. Plan (only Organizer labels change; nothing is "
+        "archived or deleted):"
     )
-    for label, items in sorted(plan.items(), key=lambda kv: -len(kv[1])):
-        typer.echo(f"  {label.gmail_name:<26} {len(items)}")
+    for label in labels:
+        groups = [(removed, items) for (lab, removed), items in plan.items() if lab is label]
+        n = sum(len(items) for _, items in groups)
+        moved: Counter[str] = Counter()
+        for removed, items in groups:
+            for lid in removed:
+                moved[organizer[lid].removeprefix(prefix)] += len(items)
+        note = ", ".join(f"{k} from {name}" for name, k in moved.most_common())
+        typer.echo(
+            f"  {_paint(label.gmail_name)} {n:>5}" + (_dim(f"  (moving {note})") if note else "")
+        )
     if to_create:
         typer.echo("New labels to create: " + ", ".join(to_create))
-    if not yes and not _confirm(f"Add labels to {total} messages?"):
+    if not yes and not _confirm(f"Change labels on {total} messages?"):
         typer.echo("Cancelled. Nothing was changed.")
         raise typer.Exit(code=1)
 
     run_id = audit.new_run_id()
     done = 0
     try:
-        ids = client.ensure_labels([lab.gmail_name for lab in plan])
+        ids = client.ensure_labels([lab.gmail_name for lab in labels])
         for name in to_create:
             audit.write([audit.Entry(run_id, "create_label", reason=name)])
-        for label, items in plan.items():
+        for (label, removed), items in plan.items():
             label_id = ids[label.gmail_name]
-            client.batch_modify([m.id for m, _ in items], add=[label_id])
+            client.batch_modify([m.id for m, _ in items], add=[label_id], remove=list(removed))
+            names = {label_id: label.gmail_name, **{lid: organizer[lid] for lid in removed}}
             audit.write(
                 [
                     audit.Entry(
@@ -254,8 +306,9 @@ def apply(
                         subject=m.subject,
                         reason=d.reason,
                         labels_before=list(m.label_ids),
-                        labels_after=[*m.label_ids, label_id],
-                        label_names={label_id: label.gmail_name},
+                        labels_after=[x for x in m.label_ids if x not in removed]
+                        + ([] if label_id in m.label_ids else [label_id]),
+                        label_names=names,
                     )
                     for m, d in items
                 ]
@@ -264,7 +317,8 @@ def apply(
     except GmailError as exc:
         typer.echo(f"Stopped after {done} of {total} messages (run {run_id}).", err=True)
         _fail(exc)
-    typer.echo(f"Labelled {done} messages. Run id {run_id}. To reverse: gmail-organizer undo")
+    typer.secho(f"Labelled {done} messages.", fg=typer.colors.GREEN, bold=True, nl=False)
+    typer.echo(f" Run id {run_id}. To reverse: gmail-organizer undo")
 
 
 @app.command()
@@ -320,7 +374,7 @@ def undo(
     count = len({e.message_id for e in changes})
     n_runs = len({e.run_id for e in changes})
     typer.echo(f"Undo plan: {count} messages from {n_runs} run(s) ({scope}).")
-    if not yes and not _confirm(f"Remove the labels added to {count} messages?"):
+    if not yes and not _confirm(f"Put the labels of {count} messages back as they were?"):
         typer.echo("Cancelled. Nothing was changed.")
         raise typer.Exit(code=1)
 
@@ -351,7 +405,138 @@ def undo(
             )
     except GmailError as exc:
         _fail(exc)
-    typer.echo(f"Reversed {count} messages ({scope}).")
+    typer.secho(f"Reversed {count} messages ({scope}).", fg=typer.colors.GREEN, bold=True)
+
+
+CLAUDE_NOTICE = """\
+You chose Claude, a cloud AI from Anthropic. For each sender the rules could not place, this sends
+Anthropic the redacted sender and up to five redacted subjects (never the email body), as shown by
+`gmail-organizer suggest --preview`. It needs an Anthropic API account (separate from a claude.ai
+chat plan) and costs about 1-2 US cents per 1,000 senders. For a free option that keeps everything
+on this computer, use --provider ollama instead."""
+
+
+@app.command()
+def suggest(
+    provider: str | None = typer.Option(
+        None,
+        "--provider",
+        "-p",
+        help="ollama (local, free) or claude (cloud). Default: rules file.",
+    ),
+    model: str | None = typer.Option(None, "--model", help="Model name, if not the default."),
+    preview: bool = typer.Option(
+        False, "--preview", help="Only print exactly what would be sent to the AI. Sends nothing."
+    ),
+    redo: bool = typer.Option(False, "--redo", help="Ask again for senders already suggested."),
+    clear: bool = typer.Option(False, "--clear", help="Forget all saved AI suggestions and exit."),
+    max_senders: int | None = typer.Option(
+        None, "--max", min=1, help="Ask about at most this many senders."
+    ),
+    rules_file: Path | None = typer.Option(None, "--rules", help="Rules file to use."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the one-time Claude opt-in prompt."),
+) -> None:
+    """Ask an AI to suggest labels for senders no rule matched. Changes nothing in Gmail.
+
+    Suggestions are saved locally; `scan` shows them and `apply` uses them, asking first as usual.
+    """
+    if clear:
+        with Cache() as cache:
+            n = cache.clear_suggestions()
+        typer.echo(f"Forgot {n} AI suggestions.")
+        return
+    ruleset, _ = _load_rules(rules_file)
+    settings = ruleset.ai
+    provider = provider or settings.provider
+    if provider not in ("ollama", "claude"):
+        typer.echo("--provider must be ollama or claude.", err=True)
+        raise typer.Exit(code=1)
+    model = model or settings.model if provider == settings.provider else model
+    model = model or llm.DEFAULT_MODELS[provider]
+    source = f"{provider} {model}"
+
+    messages = _inbox(None, False)
+    with Cache() as cache:
+        known = cache.suggestions()
+    plain = rules.Classifier(ruleset, rules.promotion_domains(messages))
+    by_sender: dict[str, list] = {}
+    people = set()
+    for m in messages:
+        if plain.classify(m).label is not None:
+            continue
+        if is_person(m.sender_email):
+            people.add(m.sender_email)  # a real person: never sent to the AI, never labelled
+            continue
+        if redo or m.sender_email not in known:
+            by_sender.setdefault(m.sender_email, []).append(m)
+    senders = sorted(by_sender, key=lambda s: -len(by_sender[s]))[:max_senders]
+    if people:
+        typer.echo(
+            f"Skipping {len(people)} senders that look like real people: their mail is not sent "
+            "to the AI and is left unlabelled."
+        )
+    if not senders:
+        typer.echo("Every other sender is already covered by a rule or a saved suggestion.")
+        return
+
+    names = sorted(guess_names(messages) - {w for w in settings.redact_words})
+    words = [*settings.redact_words, *names]
+
+    def redacted(sender: str) -> tuple[str, list[str]]:
+        ms = by_sender[sender]
+        subjects = list(dict.fromkeys(redact_subject(m.subject, words) for m in ms))
+        return redact_sender(sender, ms[0].sender_name, words), subjects[: llm.MAX_SUBJECTS]
+
+    if preview:
+        typer.echo(f"Would ask {source} about {len(senders)} senders. Nothing is sent now.")
+        if names:
+            typer.echo("Also hiding names found in greetings: " + ", ".join(names))
+        typer.echo("")
+        for s in senders:
+            who, subjects = redacted(s)
+            typer.echo(f"{who}  ({len(by_sender[s])} emails)")
+            for subj in subjects:
+                typer.echo(f"    {subj}")
+        return
+
+    if provider == "claude":
+        with Cache() as cache:
+            consented = cache.get_state("claude_consent") == "yes"
+        if not consented:
+            typer.echo(CLAUDE_NOTICE + "\n")
+            if not yes and not _confirm("Send redacted senders and subjects to Claude?"):
+                typer.echo("Cancelled. Nothing was sent.")
+                raise typer.Exit(code=1)
+            with Cache() as cache:
+                cache.set_state("claude_consent", "yes")
+    try:
+        ai = llm.make_provider(provider, model)
+    except llm.LLMError as exc:
+        _fail(exc)
+
+    typer.echo(f"Asking {source} about {len(senders)} senders (only redacted text is sent).")
+    counts: Counter[str] = Counter()
+    try:
+        for i, s in enumerate(senders, 1):
+            who, subjects = redacted(s)
+            result = ai.suggest(who, subjects)
+            with Cache() as cache:
+                cache.save_suggestion(s, result.label.value, result.confidence, source)
+            shown = result.label.value if result.confidence == "high" else "Review (unsure)"
+            counts[shown] += len(by_sender[s])
+            typer.echo(f"  [{i}/{len(senders)}] {who[:44]:<44} -> {shown}")
+    except llm.LLMError as exc:
+        typer.echo("Suggestions so far are saved.", err=True)
+        _fail(exc)
+    except KeyboardInterrupt:
+        typer.echo("\nStopped. Suggestions so far are saved; run suggest again to continue.")
+        raise typer.Exit(code=130) from None
+    typer.echo("\nEmails covered by the new suggestions:")
+    for name, n in counts.most_common():
+        typer.echo(f"  {_paint(name)} {n}")
+    if isinstance(ai, llm.ClaudeProvider):
+        typer.echo(f"Claude usage: about ${ai.cost_usd():.4f}.")
+    typer.echo("Nothing changed in Gmail. Next: gmail-organizer scan, then gmail-organizer apply")
 
 
 @app.command()

@@ -94,13 +94,34 @@ def runs(entries: list[Entry] | None = None) -> list[RunSummary]:
     ]
 
 
-def reversal_plan(changes: list[Entry]) -> dict[tuple, list[Entry]]:
-    """Group changes by the label change that reverses them: {(add, remove): [entries]}."""
-    plan: dict[tuple, list[Entry]] = defaultdict(list)
+def labels_set_by_us(changes: list[Entry]) -> dict[str, set[str]]:
+    """Per message, the label ids our active changes leave on it (replayed oldest first)."""
+    ours: dict[str, set[str]] = defaultdict(set)
     for e in changes:
         before, after = set(e.labels_before), set(e.labels_after)
-        add = tuple(sorted(before - after))
-        remove = tuple(sorted(after - before))
+        ours[e.message_id] -= before - after
+        ours[e.message_id] |= after - before
+    return dict(ours)
+
+
+def reversal_plan(changes: list[Entry]) -> dict[tuple, list[Entry]]:
+    """Group changes by the label change that reverses them: {(add, remove): [entries]}.
+
+    A message changed by several runs (labelled, then moved to another label) is reversed newest
+    first, so it ends up exactly as it was before the oldest of those changes.
+    """
+    by_message: dict[str, list[Entry]] = defaultdict(list)
+    for e in changes:
+        by_message[e.message_id].append(e)
+    plan: dict[tuple, list[Entry]] = defaultdict(list)
+    for entries in by_message.values():
+        state: dict[str, bool] = {}  # label id -> present after undo
+        for e in reversed(entries):  # the log is oldest first
+            before, after = set(e.labels_before), set(e.labels_after)
+            state.update({lab: True for lab in before - after})
+            state.update({lab: False for lab in after - before})
+        add = tuple(sorted(lab for lab, keep in state.items() if keep))
+        remove = tuple(sorted(lab for lab, keep in state.items() if not keep))
         if add or remove:
-            plan[(add, remove)].append(e)
+            plan[(add, remove)].extend(entries)
     return dict(plan)

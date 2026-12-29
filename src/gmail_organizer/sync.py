@@ -29,7 +29,7 @@ def _full(client, cache: Cache, account: str, history_id: str, progress, why: st
     # historyId is read before listing, so anything arriving mid-sync shows up next time.
     ids = client.list_ids(None)
     messages = client.get_messages(ids, progress, missing_ok=True)
-    cache.reset()
+    cache.reset(keep_suggestions=cache.get_state("account") in (None, account))
     cache.upsert(messages)
     cache.set_state("account", account)
     cache.set_state("history_id", history_id)

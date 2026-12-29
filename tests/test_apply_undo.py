@@ -1,4 +1,5 @@
 import json
+import os
 import stat
 
 import pytest
@@ -113,11 +114,11 @@ def test_apply_labels_and_logs(mailbox):
     assert mailbox.created[0] == "Organizer"
     labelled = {i for ids, _, _ in mailbox.modify_calls for i in ids}
     assert labelled == {"1", "2", "3"}  # the friend is untouched
-    assert all(remove == () for _, _, remove in mailbox.modify_calls)  # only ever adds
+    assert all(remove == () for _, _, remove in mailbox.modify_calls)  # nothing to move yet
     assert "INBOX" in mailbox.messages["1"].label_ids  # nothing archived
 
     log = paths.audit_log_path()
-    assert stat.S_IMODE(log.stat().st_mode) == 0o600
+    assert os.name == "nt" or stat.S_IMODE(log.stat().st_mode) == 0o600
     rows = [json.loads(x) for x in log.read_text().splitlines()]
     label_rows = [r for r in rows if r["action"] == "label"]
     assert {r["message_id"] for r in label_rows} == {"1", "2", "3"}
@@ -139,6 +140,47 @@ def test_apply_filters_by_sender_and_label(mailbox):
     assert [ids for ids, _, _ in mailbox.modify_calls] == [("2",)]
     runner.invoke(app, ["apply", "-y", "--label", "Banking"])
     assert [ids for ids, _, _ in mailbox.modify_calls][-1] == ("3",)
+
+
+OLD_RULES = "rules: [{label: Subscriptions, domains: [airtel.com]}]"
+
+
+def test_apply_moves_a_message_to_its_new_label_and_undo_restores_it(mailbox, tmp_path):
+    old = tmp_path / "old.yaml"
+    old.write_text(OLD_RULES)
+    runner.invoke(app, ["apply", "-y", "--rules", str(old)])
+    subs = mailbox.labels["Organizer/Subscriptions"]
+    assert subs in mailbox.messages["2"].label_ids
+
+    result = runner.invoke(app, ["apply", "-y", "--sender", "airtel.com"])
+    assert result.exit_code == 0, result.output
+    assert "moving 1 from Subscriptions" in result.output
+    pay = mailbox.labels["Organizer/Payments and Bills"]
+    assert set(mailbox.messages["2"].label_ids) == {"INBOX", pay}  # exactly one Organizer label
+
+    runner.invoke(app, ["undo", "-y"])  # the move
+    assert set(mailbox.messages["2"].label_ids) == {"INBOX", subs}
+    runner.invoke(app, ["apply", "-y", "--sender", "airtel.com"])
+    runner.invoke(app, ["undo", "-y", "--all"])  # both runs, newest first
+    assert set(mailbox.messages["2"].label_ids) == {"INBOX"}
+
+
+def test_apply_leaves_labels_you_set_yourself(mailbox):
+    mailbox.labels["Organizer/Shopping"] = "Label_mine"
+    cur = mailbox.messages["2"]
+    mailbox.messages["2"] = Message(
+        cur.id,
+        "t",
+        "",
+        cur.sender_email,
+        cur.subject,
+        None,
+        ("INBOX", "Label_mine"),
+        headers=cur.headers,
+    )
+    result = runner.invoke(app, ["apply", "-y"])
+    assert "Skipped 1 messages whose Organizer label you changed" in result.output
+    assert mailbox.messages["2"].label_ids == ("INBOX", "Label_mine")
 
 
 def test_undo_reverses_latest_run_exactly_once(mailbox):

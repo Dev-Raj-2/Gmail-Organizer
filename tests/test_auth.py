@@ -1,4 +1,5 @@
 import json
+import os
 import stat
 
 import pytest
@@ -58,7 +59,7 @@ def test_keyring_store_roundtrip():
 def test_file_store_is_0600():
     store = auth.FileTokenStore()
     store.save("x")
-    assert stat.S_IMODE(paths.token_path().stat().st_mode) == 0o600
+    assert os.name == "nt" or stat.S_IMODE(paths.token_path().stat().st_mode) == 0o600
     assert store.load() == "x"
 
 

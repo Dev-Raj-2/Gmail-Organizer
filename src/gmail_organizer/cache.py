@@ -33,6 +33,13 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS messages_newest ON messages (internal_ms DESC);
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sender_suggestions (
+    sender_email TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    confidence TEXT NOT NULL,
+    source TEXT NOT NULL,
+    decided_at TEXT NOT NULL
+);
 """
 
 
@@ -69,11 +76,40 @@ class Cache:
         self.db.execute("INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)", (key, value))
         self.db.commit()
 
-    def reset(self) -> None:
-        """Forget everything (used on a full sync or when the account changes)."""
+    def reset(self, keep_suggestions: bool = True) -> None:
+        """Forget the mailbox mirror (full sync). AI suggestions survive unless asked."""
+        consent = self.get_state("claude_consent")
         self.db.execute("DELETE FROM messages")
         self.db.execute("DELETE FROM state")
+        if not keep_suggestions:
+            self.db.execute("DELETE FROM sender_suggestions")
+        elif consent:
+            self.set_state("claude_consent", consent)
         self.db.commit()
+
+    # --- AI suggestions, per sender ----------------------------------------------------------
+
+    def suggestions(self) -> dict[str, tuple[str, str, str]]:
+        """{sender_email: (label, confidence, source)}"""
+        rows = self.db.execute(
+            "SELECT sender_email, label, confidence, source FROM sender_suggestions"
+        ).fetchall()
+        return {r[0]: (r[1], r[2], r[3]) for r in rows}
+
+    def save_suggestion(self, sender: str, label: str, confidence: str, source: str) -> None:
+        from datetime import UTC
+        from datetime import datetime as dt
+
+        self.db.execute(
+            "INSERT OR REPLACE INTO sender_suggestions VALUES (?, ?, ?, ?, ?)",
+            (sender, label, confidence, source, dt.now(UTC).isoformat(timespec="seconds")),
+        )
+        self.db.commit()
+
+    def clear_suggestions(self) -> int:
+        n = self.db.execute("DELETE FROM sender_suggestions").rowcount
+        self.db.commit()
+        return n
 
     # --- messages ----------------------------------------------------------------------------
 

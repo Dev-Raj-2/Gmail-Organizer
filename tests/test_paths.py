@@ -1,3 +1,4 @@
+import os
 import stat
 
 from gmail_organizer import paths
@@ -18,12 +19,12 @@ def test_xdg_config_home(tmp_path, monkeypatch):
 def test_config_dir_is_owner_only(tmp_path, monkeypatch):
     monkeypatch.setenv(paths.ENV_OVERRIDE, str(tmp_path / "cfg"))
     created = paths.ensure_config_dir()
-    assert stat.S_IMODE(created.stat().st_mode) == 0o700
+    assert os.name == "nt" or stat.S_IMODE(created.stat().st_mode) == 0o700
 
 
 def test_write_private_is_0600(tmp_path):
     target = tmp_path / "sub" / "token.json"
     paths.write_private(target, '{"x": 1}')
     assert target.read_text() == '{"x": 1}'
-    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    assert os.name == "nt" or stat.S_IMODE(target.stat().st_mode) == 0o600
     assert not target.with_suffix(".json.tmp").exists()
