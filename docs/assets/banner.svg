@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-label="gmail-organizer: sort your Gmail into tidy labels, privately, on your own computer">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e1e2e"/>
+      <stop offset="0.55" stop-color="#232741"/>
+      <stop offset="1" stop-color="#2b2140"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#89b4fa"/>
+      <stop offset="0.5" stop-color="#cba6f7"/>
+      <stop offset="1" stop-color="#f5c2e7"/>
+    </linearGradient>
+    <linearGradient id="env" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#89dceb"/>
+      <stop offset="1" stop-color="#89b4fa"/>
+    </linearGradient>
+    <style>
+      .t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .chip text { font-size: 15px; font-weight: 600; fill: #11111b; }
+      .float { animation: float 6s ease-in-out infinite; }
+      @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    </style>
+  </defs>
+
+  <rect width="1200" height="340" rx="24" fill="url(#bg)"/>
+  <circle cx="1080" cy="40" r="160" fill="#cba6f7" opacity="0.07"/>
+  <circle cx="140" cy="330" r="140" fill="#89b4fa" opacity="0.06"/>
+
+  <!-- envelope -->
+  <g transform="translate(70 76)"><g class="float">
+    <rect x="0" y="0" width="150" height="108" rx="16" fill="url(#env)"/>
+    <path d="M10 14 L75 64 L140 14" fill="none" stroke="#1e1e2e" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="96" y="76" width="70" height="40" rx="10" fill="#a6e3a1" stroke="#1e1e2e" stroke-width="4"/>
+    <path d="M112 96 l10 10 l20 -20" fill="none" stroke="#1e1e2e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g></g>
+
+  <text x="262" y="120" class="t" font-size="64" font-weight="800" fill="url(#title)">gmail-organizer</text>
+  <text x="264" y="162" class="t" font-size="24" fill="#cdd6f4">Sort your Gmail into tidy labels. Privately, on your own computer.</text>
+  <text x="264" y="196" class="m" font-size="17" fill="#a6adc8">reads senders + subjects only · dry run first · undo anything · never deletes</text>
+
+  <!-- label chips -->
+  <g class="chip t" transform="translate(70 238)">
+    <rect x="0" y="0" width="112" height="34" rx="17" fill="#f38ba8"/><text x="56" y="23" text-anchor="middle">Banking</text>
+    <rect x="124" y="0" width="182" height="34" rx="17" fill="#fab387"/><text x="215" y="23" text-anchor="middle">Payments and Bills</text>
+    <rect x="318" y="0" width="104" height="34" rx="17" fill="#f9e2af"/><text x="370" y="23" text-anchor="middle">Shopping</text>
+    <rect x="434" y="0" width="84" height="34" rx="17" fill="#a6e3a1"/><text x="476" y="23" text-anchor="middle">Travel</text>
+    <rect x="530" y="0" width="70" height="34" rx="17" fill="#94e2d5"/><text x="565" y="23" text-anchor="middle">Jobs</text>
+    <rect x="612" y="0" width="126" height="34" rx="17" fill="#89dceb"/><text x="675" y="23" text-anchor="middle">Newsletters</text>
+    <rect x="750" y="0" width="226" height="34" rx="17" fill="#89b4fa"/><text x="863" y="23" text-anchor="middle">Accounts and Security</text>
+    <rect x="988" y="0" width="122" height="34" rx="17" fill="#cba6f7"/><text x="1049" y="23" text-anchor="middle">Promotions</text>
+  </g>
+  <text x="70" y="306" class="t" font-size="15" fill="#7f849c">…and 11 more, including Review for anything that only pretends to be your bank.</text>
+</svg>
