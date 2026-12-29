@@ -6,7 +6,7 @@ commands into a terminal and click through a few Google pages. Plan on about 20 
 **What you'll do**
 
 1. [Install Python](#1-install-python) (the language the tool is written in)
-2. [Install gmail-organizer](#2-install-gmail-organizer)
+2. [Install Gmail-Organizer](#2-install-gmail-organizer)
 3. [Create your own Google Cloud project](#3-create-your-google-cloud-project) so the tool can
    reach your Gmail. It belongs to you, so no company sits between you and your mail.
 4. [Sign in and try it](#4-sign-in-and-try-it)
@@ -38,7 +38,7 @@ If you see `Python 3.11` or higher, skip to step 2. Otherwise:
   or with [Homebrew](https://brew.sh): `brew install python`
 - **Linux (Ubuntu, Debian):** `sudo apt install python3 python3-venv pipx`
 
-## 2. Install gmail-organizer
+## 2. Install Gmail-Organizer
 
 We use **pipx**, which installs command-line tools in their own private space so they never
 interfere with anything else on your computer.
@@ -53,7 +53,7 @@ py -m pipx ensurepath
 Close and reopen PowerShell, then:
 
 ```powershell
-pipx install https://github.com/Dev-Raj-2/gmail-organizer/archive/refs/heads/main.zip
+pipx install https://github.com/Dev-Raj-2/Gmail-Organizer/archive/refs/heads/main.zip
 ```
 
 **Mac and Linux:**
@@ -66,7 +66,7 @@ python3 -m pipx ensurepath
 Close and reopen the terminal, then:
 
 ```bash
-pipx install https://github.com/Dev-Raj-2/gmail-organizer/archive/refs/heads/main.zip
+pipx install https://github.com/Dev-Raj-2/Gmail-Organizer/archive/refs/heads/main.zip
 ```
 
 Check it worked: `gmail-organizer version`
@@ -101,7 +101,7 @@ only you can use it.
 
 1. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and click
    **Get started**.
-2. **App information:** App name `gmail-organizer`, User support email: your Gmail. **Next**.
+2. **App information:** App name `Gmail-Organizer`, User support email: your Gmail. **Next**.
 3. **Audience:** choose **External**. **Next**.
 4. **Contact information:** your Gmail again. **Next**.
 5. Tick the agreement, click **Continue**, then **Create**.
@@ -229,7 +229,7 @@ cents per 1,000 senders. Install the extra part with
 |---|---|
 | `'gmail-organizer' is not recognized` / `command not found` | Close and reopen the terminal after `pipx ensurepath`. |
 | `py` is not recognized (Windows) | Reinstall Python and tick "Add python.exe to PATH", or use the Microsoft Store version. |
-| "Access blocked: gmail-organizer has not completed the Google verification process" | Your Gmail isn't a test user yet: do [step 3d](#3d-allow-yourself-in). |
+| "Access blocked: Gmail-Organizer has not completed the Google verification process" | Your Gmail isn't a test user yet: do [step 3d](#3d-allow-yourself-in). |
 | Google Cloud keeps sending you back to "Create project" | You're signed in to several accounts. Use an incognito window with only one. |
 | `OAuth client file not found at ...` | The key file isn't in the folder `gmail-organizer where` shows, or isn't named exactly `credentials.json`. |
 | `Sign-in expired or was revoked` (about once a week) | Normal in Testing mode. Run `gmail-organizer setup` again (add `--modify` if you use `apply`). |

@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="gmail-organizer: sort your Gmail into tidy labels, privately, on your own computer" width="100%">
+  <img src="docs/assets/banner.svg" alt="Gmail-Organizer: sort your Gmail into tidy labels, privately, on your own computer" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/Dev-Raj-2/gmail-organizer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Dev-Raj-2/gmail-organizer/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/Dev-Raj-2/Gmail-Organizer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Dev-Raj-2/Gmail-Organizer/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-89b4fa?logo=python&logoColor=white">
   <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-cba6f7">
   <img alt="Reads headers only" src="https://img.shields.io/badge/reads-headers%20only-a6e3a1">
@@ -22,12 +22,12 @@
 ---
 
 **Your inbox, sorted into labels like Banking, Payments and Bills, Shopping, Travel and Jobs, and
-nobody else gets your email.** gmail-organizer runs on your own computer. It looks only at who sent
+nobody else gets your email.** Gmail-Organizer runs on your own computer. It looks only at who sent
 each email and its subject line, shows you the plan before it changes anything, and never deletes a
 thing.
 
 <p align="center">
-  <img src="docs/demo.gif" alt="gmail-organizer sorting a sample inbox: preview, apply, undo" width="100%">
+  <img src="docs/demo.gif" alt="Gmail-Organizer sorting a sample inbox: preview, apply, undo" width="100%">
   <br><sub><i>Preview → apply → undo, on a made-up inbox. Nothing here touched a real mailbox.</i></sub>
 </p>
 
@@ -94,7 +94,7 @@ thing.
 1. Install Python 3.11+ and [pipx](https://pipx.pypa.io).
 2. Install the tool:
    ```bash
-   pipx install https://github.com/Dev-Raj-2/gmail-organizer/archive/refs/heads/main.zip
+   pipx install https://github.com/Dev-Raj-2/Gmail-Organizer/archive/refs/heads/main.zip
    ```
 3. In [Google Cloud](https://console.cloud.google.com): create a project, enable the Gmail API, set
    up the consent screen (External, add yourself as a test user), create a **Desktop app** OAuth
@@ -224,25 +224,25 @@ you choose it, masked subjects sent to the AI provider you pick.
 
 ## ⚖️ How it compares
 
-There's a lot of good work in this space. Here's where gmail-organizer fits, based on each
+There's a lot of good work in this space. Here's where Gmail-Organizer fits, based on each
 project's public docs as of December 2026:
 
 | | Runs on your computer | Never reads email text | Sorts mail already in your inbox | Checks bank senders are genuine | Price |
 |---|:-:|:-:|:-:|:-:|---|
-| **gmail-organizer** | ✅ | ✅ | ✅ | ✅ | Free |
+| **Gmail-Organizer** | ✅ | ✅ | ✅ | ✅ | Free |
 | [gmailctl](https://github.com/mbrt/gmailctl) | ✅ | ✅ | ❌ new mail only | ❌ | Free |
 | [Inbox Zero](https://github.com/elie222/inbox-zero) | Self-host (Next.js, Postgres, Redis) or hosted | ❌ | ✅ | ❌ | Free self-hosted, $20–50 a month hosted |
 | Hosted cleaners (SaneBox, Clean Email…) | ❌ | Varies | ✅ | ❌ | Subscription |
 
 > [!TIP]
-> **gmailctl and gmail-organizer go well together.** gmailctl manages Gmail's own filters for
-> mail that hasn't arrived yet; gmail-organizer tidies the mail you already have. Exporting rules
+> **gmailctl and Gmail-Organizer go well together.** gmailctl manages Gmail's own filters for
+> mail that hasn't arrived yet; Gmail-Organizer tidies the mail you already have. Exporting rules
 > as gmailctl filters is on the roadmap.
 
 ## 🛠️ Development
 
 ```bash
-git clone https://github.com/Dev-Raj-2/gmail-organizer && cd gmail-organizer
+git clone https://github.com/Dev-Raj-2/Gmail-Organizer && cd Gmail-Organizer
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
