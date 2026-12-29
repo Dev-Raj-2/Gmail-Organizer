@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -129,6 +130,22 @@ def scan(
         typer.echo("Unclassified messages are hidden; pass --all to list them.")
 
 
+def _interactive() -> bool:
+    return sys.stdin.isatty()
+
+
+def _confirm(question: str) -> bool:
+    """Ask y/N. Without a terminal (piped, or run by another tool), refuse rather than guess."""
+    if not _interactive():
+        typer.echo(
+            "No terminal to ask for confirmation, so nothing was changed. "
+            "Review the plan above, then rerun with --yes.",
+            err=True,
+        )
+        return False
+    return typer.confirm(question, default=False)
+
+
 def _fail(exc: Exception) -> None:
     typer.echo(str(exc), err=True)
     raise typer.Exit(code=1) from exc
@@ -180,13 +197,13 @@ def apply(
         {n for n in [rules.PARENT_LABEL, *(lab.gmail_name for lab in plan)] if n not in existing}
     )
     typer.echo(
-        f"Plan for {len(messages)} messages (labels are added; nothing is moved or deleted):"
+        f"Checked {len(messages)} messages. Plan (labels are only added; nothing moved or deleted):"
     )
     for label, items in sorted(plan.items(), key=lambda kv: -len(kv[1])):
         typer.echo(f"  {label.gmail_name:<26} {len(items)}")
     if to_create:
         typer.echo("New labels to create: " + ", ".join(to_create))
-    if not yes and not typer.confirm(f"Add labels to {total} messages?", default=False):
+    if not yes and not _confirm(f"Add labels to {total} messages?"):
         typer.echo("Cancelled. Nothing was changed.")
         raise typer.Exit(code=1)
 
@@ -254,7 +271,7 @@ def undo(
     plan = audit.reversal_plan(target.run_id, entries)
     count = sum(len(v) for v in plan.values())
     question = f"Reverse run {target.run_id} ({count} messages, from {target.started})?"
-    if not yes and not typer.confirm(question, default=False):
+    if not yes and not _confirm(question):
         typer.echo("Cancelled. Nothing was changed.")
         raise typer.Exit(code=1)
 

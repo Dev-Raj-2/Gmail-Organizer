@@ -78,6 +78,7 @@ def mailbox(tmp_path, monkeypatch):
         ]
     )
     monkeypatch.setattr(cli, "_client", lambda scopes=None: fake)
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
     return fake
 
 
@@ -162,3 +163,13 @@ def test_undo_cancel(mailbox):
     calls = len(mailbox.modify_calls)
     assert runner.invoke(app, ["undo"], input="n\n").exit_code == 1
     assert len(mailbox.modify_calls) == calls
+
+
+def test_without_a_terminal_apply_refuses_unless_yes(mailbox, monkeypatch):
+    monkeypatch.setattr(cli, "_interactive", lambda: False)
+    result = runner.invoke(app, ["apply"], input="y\n")
+    assert result.exit_code == 1
+    assert "--yes" in result.output
+    assert mailbox.modify_calls == [] and mailbox.created == []
+    assert runner.invoke(app, ["apply", "--yes"]).exit_code == 0
+    assert mailbox.modify_calls
