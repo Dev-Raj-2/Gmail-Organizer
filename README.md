@@ -268,7 +268,7 @@ never contacts Google.
 - [x] Local cache and fast incremental sync
 - [x] Optional AI (Ollama or Claude Haiku)
 - [x] Setup guide for non-developers
-- [x] First release on PyPI (0.1.0)
+- [x] First release on PyPI (0.1.0), guided setup (0.2.0)
 - [ ] Weekly review report and safe unsubscribe
 - [ ] Export rules as native Gmail filters (gmailctl)
 
