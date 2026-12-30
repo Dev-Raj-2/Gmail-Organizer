@@ -2,7 +2,7 @@ import os
 
 from typer.testing import CliRunner
 
-from gmail_organizer import __version__
+from gmail_organizer import __version__, onboarding
 from gmail_organizer.cli import app
 
 runner = CliRunner()
@@ -28,6 +28,7 @@ def test_unbuilt_commands_exit_nonzero():
 
 def test_setup_without_client_file_explains(tmp_path, monkeypatch):
     monkeypatch.setenv("GMAIL_ORGANIZER_HOME", str(tmp_path))
+    monkeypatch.setattr(onboarding, "download_dirs", lambda: [])
     result = runner.invoke(app, ["setup"])
     assert result.exit_code == 1
     assert "credentials.json" in result.output

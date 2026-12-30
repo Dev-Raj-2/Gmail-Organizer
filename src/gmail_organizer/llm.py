@@ -146,6 +146,16 @@ class OllamaProvider:
             ) from exc
         return parse_answer(data.get("message", {}).get("content", ""))
 
+    def installed_models(self) -> list[str] | None:
+        """Names of the models Ollama has downloaded, or None if Ollama can't be reached."""
+        req = urllib.request.Request(self.url + "/api/tags")  # noqa: S310 - localhost by default
+        try:
+            with self._open(req, timeout=5) as resp:
+                data = json.loads(resp.read())
+        except (urllib.error.URLError, ConnectionError, TimeoutError, ValueError):
+            return None
+        return [m.get("name", "") for m in data.get("models", []) if isinstance(m, dict)]
+
 
 class ClaudeProvider:
     name = "claude"

@@ -44,6 +44,7 @@ def setup(tmp_path, monkeypatch):
         }
     )
     monkeypatch.setattr(llm, "make_provider", lambda name, model=None: ai)
+    monkeypatch.setattr(cli, "_ollama_default", lambda: ("m", "test"))
     return ai
 
 
@@ -115,3 +116,10 @@ def test_clear_forgets_suggestions(setup):
     runner.invoke(app, ["suggest"])
     result = runner.invoke(app, ["suggest", "--clear"])
     assert "Forgot 2" in result.output
+
+
+def test_suggest_says_which_model_it_picked(setup):
+    result = runner.invoke(app, ["suggest", "--preview"])
+    assert "Using m (test). Choose another with --model." in result.output
+    explicit = runner.invoke(app, ["suggest", "--preview", "--model", "llama3.2:3b"])
+    assert "Using" not in explicit.output and "ollama llama3.2:3b" in explicit.output

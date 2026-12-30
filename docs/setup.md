@@ -7,9 +7,9 @@ commands into a terminal and click through a few Google pages. Plan on about 20 
 
 1. [Install Python](#1-install-python) (the language the tool is written in)
 2. [Install Gmail-Organizer](#2-install-gmail-organizer)
-3. [Create your own Google Cloud project](#3-create-your-google-cloud-project) so the tool can
-   reach your Gmail. It belongs to you, so no company sits between you and your mail.
-4. [Sign in and try it](#4-sign-in-and-try-it)
+3. [Connect your Gmail](#3-connect-your-gmail-guided): the tool walks you through making your own
+   small Google Cloud app. It belongs to you, so no company sits between you and your mail.
+4. [Try it](#4-try-it)
 5. [Optional: add the free local AI](#5-optional-the-free-local-ai-ollama)
 
 > **Opening a terminal**
@@ -73,15 +73,40 @@ Check it worked: `gmail-organizer version`
 
 To update later: `pipx upgrade gmail-organizer`. To try the newest, unreleased code instead: `pipx install --force https://github.com/Dev-Raj-2/Gmail-Organizer/archive/refs/heads/main.zip`.
 
-## 3. Create your Google Cloud project
+## 3. Connect your Gmail (guided)
 
 Gmail only lets apps in that the mailbox owner has approved. Instead of trusting a company's app,
 you create a tiny private "app" of your own in Google Cloud. It's free, needs no credit card, and
-only you can use it.
+only you can use it. The tool walks you through it:
+
+```
+gmail-organizer setup
+```
+
+| | What happens |
+|:-:|---|
+| 1 | It opens each of 5 short Google Cloud pages in your browser and tells you exactly what to click. Press Enter after each one. |
+| 2 | On the last page you click **Download JSON**. The tool finds that file in your Downloads folder, checks it's the right kind, and moves it into its private folder. No commands to type. |
+| 3 | It opens Google's sign-in page. Pick your Gmail. |
+| 4 | Google warns **"Google hasn't verified this app."** That's expected, because the app is the one you just made. Click **Continue**, then allow the permission. |
+
+The first sign-in is **read-only**: the tool can see senders and subjects, and Google refuses to
+give it your email text.
 
 > **Tip: use the right Google account.** If you're signed in to several Google accounts, Google
 > Cloud often jumps back to the wrong one. Open a private or incognito window, or a separate
-> browser profile, and sign in **only** with the Gmail address you want to organise.
+> browser profile, sign in **only** with the Gmail you want to organise, and paste the links the
+> tool prints into it.
+
+> In Testing mode, Google asks you to sign in again every 7 days. When that happens, the tool
+> tells you to run `gmail-organizer setup` again. That's normal and takes a few seconds.
+
+Saved the key file somewhere other than Downloads? Point the tool at it:
+`gmail-organizer setup --key-file "path/to/client_secret_....json"` (you can drag the file into
+the terminal to type its path).
+
+<details>
+<summary><b>Prefer to click through Google Cloud on your own?</b> The same steps, written out.</summary>
 
 ### 3a. Create the project
 
@@ -89,7 +114,7 @@ only you can use it.
    If asked, accept the terms. You do **not** need to start a free trial.
 2. At the top left, click the project picker (it may say "Select a project"), then
    **New project**.
-3. Name it `gmail-organizer`, leave Location as is, click **Create**.
+3. Name it `Gmail-Organizer`, leave Location as is, click **Create**.
 4. Make sure the new project is selected in the project picker before you go on.
 
 ### 3b. Turn on the Gmail API
@@ -113,51 +138,20 @@ New apps start in **Testing**, where only people on a list can sign in.
 1. In Google Auth Platform, open **Audience**.
 2. Under **Test users**, click **Add users**, type your Gmail address, click **Save**.
 
-> In Testing, Google asks you to sign in again every 7 days. When that happens, the tool tells you
-> to run `gmail-organizer setup` again. That's normal and takes a few seconds.
-
 ### 3e. Create the key file
 
 1. In Google Auth Platform, open **Clients** and click **Create client**.
-2. **Application type:** choose **Desktop app**. Name: `gmail-organizer`. Click **Create**.
+2. **Application type:** choose **Desktop app**. Name: `Gmail-Organizer`. Click **Create**.
 3. In the box that appears, click **Download JSON**. A file named like
-   `client_secret_1234....json` lands in your Downloads folder.
-4. Find your config folder:
-
-   ```
-   gmail-organizer where
-   ```
-
-5. Move the downloaded file into that folder and rename it to **`credentials.json`**:
-
-   **Windows** (PowerShell):
-
-   ```powershell
-   mkdir "$HOME\.config\gmail-organizer" -Force
-   move "$HOME\Downloads\client_secret_*.json" "$HOME\.config\gmail-organizer\credentials.json"
-   ```
-
-   **Mac and Linux:**
-
-   ```bash
-   mkdir -p ~/.config/gmail-organizer
-   mv ~/Downloads/client_secret_*.json ~/.config/gmail-organizer/credentials.json
-   chmod 600 ~/.config/gmail-organizer/credentials.json
-   ```
+   `client_secret_1234....json` lands in your Downloads folder. Leave it there, and run
+   `gmail-organizer setup`: it finds the file and moves it to the right place.
 
 This file identifies *your* app to Google. Keep it private: don't email it, and don't put it in
 a shared folder or on GitHub.
 
-## 4. Sign in and try it
+</details>
 
-```
-gmail-organizer setup
-```
-
-A browser window opens. Sign in with your Gmail. You'll see a warning: **"Google hasn't verified
-this app."** That's expected, because the app is the one you just made. Click **Continue**, then
-allow the permission. The first sign-in is **read-only**: the tool can see senders and subjects,
-and Google refuses to give it your email text.
+## 4. Try it
 
 Now see what it would do. This changes nothing:
 
@@ -190,14 +184,16 @@ AI on your own computer, so nothing leaves it, and it's free.
 1. Download and install Ollama from [ollama.com/download](https://ollama.com/download)
    (Windows, Mac and Linux). On Windows and Mac it starts by itself in the background.
    On Linux, if it isn't running, start it with `ollama serve`.
-2. Download the AI model (once, about 4.7 GB):
+2. Download an AI model, once. Pick the one that suits your computer's memory:
 
-   ```
-   ollama pull qwen2.5:7b
-   ```
+   | Your computer's memory | Command | Download |
+   |---|---|---|
+   | 12 GB or more | `ollama pull qwen2.5:7b` (more accurate) | about 4.7 GB |
+   | Less than 12 GB | `ollama pull llama3.2:3b` (lighter) | about 2 GB |
 
-   Computer with less than 8 GB of memory? Use the smaller model instead:
-   `ollama pull llama3.2:3b`, and add `--model llama3.2:3b` to the `suggest` commands below.
+   Not sure how much memory you have? Just run `gmail-organizer suggest --preview`: it checks
+   and tells you which model it will use. It also uses whichever of the two you've already
+   downloaded.
 3. See exactly what would be shown to the AI (sends nothing):
 
    ```
@@ -231,10 +227,11 @@ cents per 1,000 senders. Install the extra part with
 | `py` is not recognized (Windows) | Reinstall Python and tick "Add python.exe to PATH", or use the Microsoft Store version. |
 | "Access blocked: Gmail-Organizer has not completed the Google verification process" | Your Gmail isn't a test user yet: do [step 3d](#3d-allow-yourself-in). |
 | Google Cloud keeps sending you back to "Create project" | You're signed in to several accounts. Use an incognito window with only one. |
-| `OAuth client file not found at ...` | The key file isn't in the folder `gmail-organizer where` shows, or isn't named exactly `credentials.json`. |
+| `No Google key file yet` / `OAuth client file not found at ...` | Run `gmail-organizer setup` in a terminal and follow the steps, or use `--key-file` with the downloaded file. |
+| `... is for a 'Web application'` | In Google Auth Platform → Clients, create a new client with type **Desktop app** and download that one. |
 | `Sign-in expired or was revoked` (about once a week) | Normal in Testing mode. Run `gmail-organizer setup` again (add `--modify` if you use `apply`). |
 | `Cannot reach Ollama at ...` | Start the Ollama app (Windows, Mac) or run `ollama serve` (Linux). |
-| `Ollama does not have the model ...` | Run the `ollama pull` command from step 5. |
+| `Ollama does not have the model ...` | Run the `ollama pull` command it shows, or pick the other model from step 5 with `--model`. |
 | A command asks "Continue? [y/N]" and you didn't mean it | Press Enter. The default is No, and nothing changes. |
 
 ## Removing it

@@ -85,8 +85,11 @@ thing.
 ## 🚀 Get started
 
 > [!TIP]
-> **New to this?** Follow the **[step-by-step setup guide](https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/docs/setup.md)**. It covers Windows, Mac
-> and Linux, explains every Google Cloud click, and takes about 20 minutes, once.
+> **New to this?** Install it, then run `gmail-organizer setup`: it walks you through the Google
+> Cloud part page by page and puts the key file in place for you. The
+> **[step-by-step setup guide](https://github.com/Dev-Raj-2/Gmail-Organizer/blob/main/docs/setup.md)**
+> covers installing Python on Windows, Mac and Linux, and every Google Cloud click. About 15
+> minutes, once.
 
 <details>
 <summary><b>Short version, if you've done this kind of thing before</b></summary>
@@ -97,11 +100,10 @@ thing.
    ```bash
    pipx install gmail-organizer
    ```
-3. In [Google Cloud](https://console.cloud.google.com): create a project, enable the Gmail API, set
-   up the consent screen (External, add yourself as a test user), create a **Desktop app** OAuth
-   client, and save its JSON as `credentials.json` in the folder that `gmail-organizer where`
-   shows.
-4. Run `gmail-organizer setup`, then `gmail-organizer scan`.
+3. Run `gmail-organizer setup`. If you've already made a **Desktop app** OAuth client (Gmail API
+   enabled, External consent screen, you as a test user), it picks up the `client_secret_*.json`
+   from Downloads, or use `--key-file`. If not, it walks you through making one.
+4. Run `gmail-organizer scan`.
 
 </details>
 
@@ -176,7 +178,9 @@ It asks Google for permission in two steps:
 
 ## 🤖 Optional AI for what the rules miss
 
-For senders the rules don't know, `gmail-organizer suggest` asks an AI for one label per sender.
+**You don't need it:** the rules sort most mail on their own (about 90% of a typical inbox in
+testing). For the senders they don't know, `gmail-organizer suggest` asks an AI for one label per
+sender.
 
 - The AI sees only the sender and up to five subject lines, with names, numbers, amounts, links and
   addresses masked first. Mail from real people is never sent.
@@ -185,7 +189,7 @@ For senders the rules don't know, `gmail-organizer suggest` asks an AI for one l
 
 | | Provider | Cost | Where your data goes |
 |:-:|---|---|---|
-| 🦙 | **[Ollama](https://ollama.com/download)** (default) | Free | Nowhere: it runs on your computer. `ollama pull qwen2.5:7b` (or `llama3.2:3b` on a machine with under 8 GB of memory) |
+| 🦙 | **[Ollama](https://ollama.com/download)** (default) | Free | Nowhere: it runs on your computer. `ollama pull qwen2.5:7b` (4.7 GB), or `llama3.2:3b` (2 GB) under 12 GB of memory. `suggest` picks the right one for your computer |
 | ☁️ | **Claude Haiku** (`--provider claude`) | ~1-2 US cents per 1,000 senders | Anthropic, masked, after you agree. Needs an API account from the [Claude Console](https://platform.claude.com); a claude.ai chat plan doesn't include API access |
 
 `gmail-organizer suggest --preview` shows exactly what would be sent, and sends nothing. More in

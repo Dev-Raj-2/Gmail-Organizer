@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import sys
+import webbrowser
 from collections import Counter
 from pathlib import Path
 
 import typer
 
-from gmail_organizer import __version__, audit, auth, llm, paths, rules
+from gmail_organizer import __version__, audit, auth, llm, onboarding, paths, rules
 from gmail_organizer.cache import Cache
 from gmail_organizer.gmail import GmailClient, GmailError
 from gmail_organizer.redact import guess_names, is_person, redact_sender, redact_subject
@@ -46,16 +47,153 @@ def setup(
     modify: bool = typer.Option(
         False, "--modify", help="Also allow changing labels (needed by apply). Default: read-only."
     ),
+    key_file: Path | None = typer.Option(
+        None,
+        "--key-file",
+        help="The client_secret_....json file you downloaded from Google Cloud. "
+        "Default: look in Downloads, or walk you through creating it.",
+    ),
+    no_browser: bool = typer.Option(
+        False, "--no-browser", help="Print the Google Cloud links instead of opening them."
+    ),
 ) -> None:
-    """Sign in to Gmail in your browser (one time). Read-only metadata access by default."""
+    """Sign in to Gmail (one time). Walks you through the Google Cloud part first if needed."""
     scopes = auth.MODIFY if modify else auth.READ
     try:
+        if key_file is not None:
+            _save_key_file(key_file)
+        elif not paths.credentials_path().exists():
+            _get_key_file(open_browser=not no_browser)
+        if _interactive():
+            typer.echo(SIGN_IN_HINT)
         store = auth.setup(scopes)
-    except auth.AuthError as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(code=1) from exc
+    except (auth.AuthError, onboarding.KeyFileError) as exc:
+        _fail(exc)
     level = "read and change labels" if modify else "read metadata only"
-    typer.echo(f"Signed in ({level}). Token saved to the {store.name}.")
+    typer.secho(f"Signed in ({level}). Token saved to the {store.name}.", fg=typer.colors.GREEN)
+    typer.echo("Next: gmail-organizer apply" if modify else "Next: gmail-organizer scan")
+
+
+SIGN_IN_HINT = """
+Your browser will now open Google's sign-in page:
+  1. Pick the Gmail account you want to organise.
+  2. Google says "Google hasn't verified this app". That's expected: it's your own app.
+     Click Continue.
+  3. Allow the permission, then come back here.
+"""
+
+GUIDE_STEPS = [
+    (
+        "project",
+        "Create a Google Cloud project",
+        [
+            "Sign in with the Gmail you want to organise. You don't need a free trial.",
+            "Project name: Gmail-Organizer. Click Create.",
+            "Check the new project is selected at the top of the page before you go on.",
+        ],
+    ),
+    ("api", "Turn on the Gmail API", ["Click Enable."]),
+    (
+        "consent",
+        "Describe your app",
+        [
+            "Click Get started.",
+            "App name: Gmail-Organizer. User support email: your Gmail. Next.",
+            "Audience: External. Next.",
+            "Contact information: your Gmail. Next. Tick the agreement, Continue, then Create.",
+        ],
+    ),
+    (
+        "audience",
+        "Allow yourself in",
+        ["Under Test users, click Add users, type your Gmail address, click Save."],
+    ),
+    (
+        "client",
+        "Create the key file",
+        [
+            "Application type: Desktop app. Name: Gmail-Organizer. Click Create.",
+            "Click Download JSON. Leave the file in your Downloads folder.",
+        ],
+    ),
+]
+
+
+def _save_key_file(path: Path) -> None:
+    dest = onboarding.import_client_file(onboarding.clean_path(str(path)))
+    typer.secho(f"Saved your Google key file privately to {dest}.", fg=typer.colors.GREEN)
+    typer.echo("(It was moved there, so no copy is left behind. Keep it private.)")
+
+
+def _get_key_file(open_browser: bool) -> None:
+    """Find the downloaded key file, or walk the user through Google Cloud to make one."""
+    found = onboarding.find_client_files()
+    if not _interactive():
+        if found:
+            raise auth.AuthError(
+                f"Found {found[0]}, but there's no terminal to confirm it. Run: "
+                f'gmail-organizer setup --key-file "{found[0]}"'
+            )
+        raise auth.AuthError(
+            f"No Google key file yet ({paths.credentials_path()}). Run gmail-organizer setup in a "
+            "terminal for a guided walkthrough, or see docs/setup.md, step 3."
+        )
+    if found and typer.confirm(f"Found the Google key file {found[0]}. Use it?", default=True):
+        _save_key_file(found[0])
+        return
+    if not typer.confirm(
+        "Have you already created the Google Cloud key file (client_secret_....json)?",
+        default=False,
+    ):
+        _walk_through_google_cloud(open_browser)
+    _locate_key_file()
+
+
+def _walk_through_google_cloud(open_browser: bool) -> None:
+    typer.secho("\nOne-time Google Cloud setup (about 10 minutes)", bold=True)
+    typer.echo(
+        "Google only lets apps in that the mailbox owner approved, so you'll create a small\n"
+        "private app of your own. It's free, needs no credit card, and only you can use it.\n"
+        "Tip: signed in to several Google accounts? Use a private/incognito window with just the\n"
+        "Gmail you want to organise, and paste the links below into it."
+    )
+    for i, (page, title, lines) in enumerate(GUIDE_STEPS, 1):
+        url = onboarding.CONSOLE[page]
+        typer.secho(f"\nStep {i} of {len(GUIDE_STEPS)}: {title}", fg=typer.colors.CYAN, bold=True)
+        for line in lines:
+            typer.echo(f"  - {line}")
+        typer.echo(f"  Page: {url}")
+        if open_browser:
+            webbrowser.open(url)
+        typer.prompt("  Press Enter when done", default="", show_default=False)
+
+
+def _locate_key_file() -> None:
+    for _ in range(5):
+        found = onboarding.find_client_files()
+        if found and typer.confirm(f"Found {found[0].name}. Use it?", default=True):
+            path = found[0]
+        else:
+            if not found:
+                typer.echo("No client_secret_....json in your Downloads folder yet.")
+            typed = typer.prompt(
+                "Drag the file into this window (or type its path) and press Enter.\n"
+                "Or just press Enter to look in Downloads again",
+                default="",
+                show_default=False,
+            )
+            if not typed.strip():
+                continue
+            path = onboarding.clean_path(typed)
+        try:
+            _save_key_file(path)
+            return
+        except onboarding.KeyFileError as exc:
+            typer.secho(str(exc), fg=typer.colors.YELLOW, err=True)
+    raise onboarding.KeyFileError(
+        "Still no usable key file. See docs/setup.md, step 3e, then run gmail-organizer "
+        "setup again."
+    )
 
 
 @app.command("list")
@@ -452,8 +590,13 @@ def suggest(
         typer.echo("--provider must be ollama or claude.", err=True)
         raise typer.Exit(code=1)
     model = model or settings.model if provider == settings.provider else model
+    why = ""
+    if not model and provider == "ollama":
+        model, why = _ollama_default()
     model = model or llm.DEFAULT_MODELS[provider]
     source = f"{provider} {model}"
+    if why:
+        typer.echo(_dim(f"Using {model} ({why}). Choose another with --model."))
 
     messages = _inbox(None, False)
     with Cache() as cache:
@@ -537,6 +680,11 @@ def suggest(
     if isinstance(ai, llm.ClaudeProvider):
         typer.echo(f"Claude usage: about ${ai.cost_usd():.4f}.")
     typer.echo("Nothing changed in Gmail. Next: gmail-organizer scan, then gmail-organizer apply")
+
+
+def _ollama_default() -> tuple[str, str]:
+    installed = llm.OllamaProvider().installed_models()
+    return onboarding.pick_ollama_model(installed, onboarding.total_memory_gb())
 
 
 @app.command()
